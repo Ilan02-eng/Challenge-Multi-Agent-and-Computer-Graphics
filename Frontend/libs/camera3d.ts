@@ -1,16 +1,3 @@
-/*
- * Definition of the class to store the information for a camera in 3D
- *
- * To be able to control the camera in a scene,
- * it is necessary to call these methods:
- * - setupControls : after creating the camera instance
- * - checkKeys : inside every 'drawScene' call, before creating
- *   the viewProjectionMatrix
- *
- * Gilberto Echeverria
- * 2026-07-16
- */
-
 import { V3, M4, type Vec3, type Mat4 } from '../libs/3d-lib.js';
 import { VecXYZ } from '../libs/vecXYZ.js';
 
@@ -134,12 +121,9 @@ export class Camera3D {
     pan(deltaX: number, deltaY: number): void {
         const s = Math.sin(this.azimuth);
         const c = Math.cos(this.azimuth);
-        // Determine the current position of the camera
-        //const front = [ s, 0,  c];
         const right = [ c, 0, -s];
         const up = [0, 1, 0];
 
-        // Update the panning offset
         this.panOffset[0] += (-right[0] * deltaX + up[0] * deltaY) * this.panSpeed;
         this.panOffset[1] += (-right[1] * deltaX + up[1] * deltaY) * this.panSpeed;
         this.panOffset[2] += (-right[2] * deltaX + up[2] * deltaY) * this.panSpeed;
@@ -151,51 +135,105 @@ export class Camera3D {
         this.distance = Math.max(10, Math.min(50, this.distance));
     }
 
-    setupControls(): void {
+    setupControls(canvas: HTMLCanvasElement): void {
         window.addEventListener('keydown', (e) => {
-            this.keysPressed[e.key] = true;
+            const key = e.key.toLowerCase();
+            if (
+                key.startsWith('arrow') ||
+                key === '+' ||
+                key === '-' ||
+                key === '=' ||
+                key === '_'
+            ) {
+                e.preventDefault();
+            }
+            this.keysPressed[key] = true;
         });
 
         window.addEventListener('keyup', (e) => {
-            this.keysPressed[e.key] = false;
+            this.keysPressed[e.key.toLowerCase()] = false;
         });
+
+        // Clear held keys if the browser loses focus before receiving keyup.
+        window.addEventListener('blur', () => {
+            this.keysPressed = {};
+        });
+
+        let activePointerId: number | null = null;
+        let dragMode: 'rotate' | 'pan' | null = null;
+        let lastX = 0;
+        let lastY = 0;
+
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        canvas.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.button !== 2) return;
+
+            e.preventDefault();
+            activePointerId = e.pointerId;
+            dragMode = e.button === 2 ? 'pan' : 'rotate';
+            lastX = e.clientX;
+            lastY = e.clientY;
+            canvas.setPointerCapture(e.pointerId);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (e.pointerId !== activePointerId || dragMode === null) return;
+
+            const deltaX = e.clientX - lastX;
+            const deltaY = e.clientY - lastY;
+            lastX = e.clientX;
+            lastY = e.clientY;
+
+            if (dragMode === 'rotate') {
+                this.rotate(deltaX * 0.24, -deltaY * 0.24);
+            } else {
+                this.pan(deltaX * 0.006, -deltaY * 0.006);
+            }
+        });
+
+        const stopDragging = (e: PointerEvent) => {
+            if (e.pointerId !== activePointerId) return;
+            activePointerId = null;
+            dragMode = null;
+        };
+        canvas.addEventListener('pointerup', stopDragging);
+        canvas.addEventListener('pointercancel', stopDragging);
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            this.zoom(e.deltaY * 0.003);
+        }, { passive: false });
     }
 
-    checkKeys(): void {
-        // Rotation
-        if (this.keysPressed['ArrowLeft']) {
-            this.rotate(-1, 0);
-        }
-        if (this.keysPressed['ArrowRight']) {
-            this.rotate(1, 0);
-        }
-        if (this.keysPressed['ArrowUp']) {
-            this.rotate(0, 1);
-        }
-        if (this.keysPressed['ArrowDown']) {
-            this.rotate(0, -1);
+    checkKeys(deltaTime: number): void {
+        // Scale movement by elapsed time so it stays consistent across frame rates.
+        const seconds = Math.min(deltaTime, 50) / 1000;
+        const isDown = (key: string) => this.keysPressed[key] === true;
+
+        // Arrow keys rotate the camera.
+        const rotateX = Number(isDown('arrowright')) - Number(isDown('arrowleft'));
+        const rotateY = Number(isDown('arrowup')) - Number(isDown('arrowdown'));
+        if (rotateX !== 0 || rotateY !== 0) {
+            this.rotate(rotateX * seconds * 30, rotateY * seconds * 30);
         }
 
-        // Panning
-        if (this.keysPressed['d'] || this.keysPressed['Q']) {
-            this.pan(-1, 0);
-        }
-        if (this.keysPressed['a'] || this.keysPressed['E']) {
-            this.pan(1, 0);
-        }
-        if (this.keysPressed['w'] || this.keysPressed['Z']) {
-            this.pan(0, 1);
-        }
-        if (this.keysPressed['s'] || this.keysPressed['C']) {
-            this.pan(0, -1);
+        // WASD moves the camera target, with diagonal movement kept at the same speed.
+        const panX = Number(isDown('a')) - Number(isDown('d'));
+        const panY = Number(isDown('w')) - Number(isDown('s'));
+        const panLength = Math.hypot(panX, panY);
+        if (panLength > 0) {
+            this.pan(
+                (panX / panLength) * seconds * 5,
+                (panY / panLength) * seconds * 5,
+            );
         }
 
-        // Zoom
-        if (this.keysPressed['+'] || this.keysPressed['=']) {
-            this.zoom(-1); // Zoom in
+        // Zoom in and out
+        if (isDown('+') || isDown('=')) {
+            this.zoom(-seconds * 3); 
         }
-        if (this.keysPressed['-'] || this.keysPressed['_']) {
-            this.zoom(1); // Zoom out
+        if (isDown('-') || isDown('_')) {
+            this.zoom(seconds * 3); 
         }
     }
 }

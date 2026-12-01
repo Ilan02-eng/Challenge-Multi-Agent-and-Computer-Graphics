@@ -65,7 +65,7 @@ class APIConnectionScene extends Scene {
         // Place the camera in a different position, where it can view the scene
         this.camera.panOffset = [0, 8, 0];
         // Make the camera respond to keyboard events
-        this.camera.setupControls();
+        this.camera.setupControls(gl.canvas as HTMLCanvasElement);
 
         // Create a base cube object to be replicated in the scene
         this.object = this.addObject('cube', 'color', cubeFaceColors(0.5), randomColor());
@@ -136,7 +136,7 @@ class APIConnectionScene extends Scene {
         }
 
         // Check for camera keys and update the camera position
-        this.camera.checkKeys();
+        this.camera.checkKeys(deltaTime);
         const viewProjectionMatrix = this.camera.setupViewProjection(gl);
 
         this.renderObstacles(viewProjectionMatrix, deltaTime);
