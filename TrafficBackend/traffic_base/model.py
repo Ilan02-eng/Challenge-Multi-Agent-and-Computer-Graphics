@@ -57,6 +57,18 @@ class CityModel(Model):
                     elif col == "D":
                         agent = Destination(self, cell)
 
+        road_cells = [
+            cell for cell in self.grid.all_cells.cells
+            if any (isinstance(a,Road) for a in cell.agents)
+        ]
+        self.random.shuffle(road_cells)
+        #se crea un depredador
+        Predator(self,road_cells[0])
+
+        #se crean los agentes
+        for i in range(self.num_agents):
+            Prey(self,road_cells[i+1])
+
         self.running = True
 
     def step(self):
