@@ -74,7 +74,11 @@ def getAgents():
             # print(f"AGENTS: {agents}")
 
             agentPositions = [
-                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1]}
+                {
+                    "id": str(a.unique_id),
+                    "type": "predator" if isinstance(a, Predator) else "prey",
+                    "x": coordinate[0], "y": 1, "z": coordinate[1],
+                }
                 for (coordinate, a) in agents
             ]
             # print(f"AGENT POSITIONS: {agentPositions}")
@@ -119,6 +123,34 @@ def getObstacles():
         except Exception as e:
             print(e)
             return jsonify({"message": "Error with obstacle positions"}), 500
+
+
+@app.route("/getTrafficLights", methods=["GET"])
+@cross_origin()
+def getTrafficLights():
+    global cityModel
+
+    try:
+        lightCells = cityModel.grid.all_cells.select(
+            lambda cell: any(isinstance(obj, Traffic_Light) for obj in cell.agents)
+        )
+        positions = [
+            {
+                "id": str(light.unique_id),
+                "state": light.state,
+                "x": coordinate[0],
+                "y": 2,
+                "z": coordinate[1],
+            }
+            for cell in lightCells
+            for coordinate in [cell.coordinate]
+            for light in cell.agents
+            if isinstance(light, Traffic_Light)
+        ]
+        return jsonify({"positions": positions})
+    except Exception as e:
+        print(e)
+        return jsonify({"message": "Error with the traffic light positions"}), 500
 
 
 # This route will be used to update the model

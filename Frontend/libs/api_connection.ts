@@ -8,7 +8,6 @@
 
 'use strict';
 
-import { randomColor } from '../libs/color.ts';
 import { Object3DProgram } from './object3d_multi_shader';
 import { Scene } from '../libs/scene_multi_shader.js';
 
@@ -18,6 +17,11 @@ const agent_server_uri = "http://localhost:8585/";
 // Initialize arrays to store agents and obstacles
 export const agents: Object3DProgram[] = [];
 export const obstacles: Object3DProgram[] = [];
+export const trafficLights: Object3DProgram[] = [];
+
+const preyColor = [0.12, 0.68, 0.95, 1] as const;
+const predatorColor = [1, 0.24, 0.08, 1] as const;
+const staticAgentColor = [0.72, 0.75, 0.78, 1] as const;
 
 // Define the data object to send to the server
 const initData = {
@@ -77,7 +81,8 @@ export async function getAgents(
             if (agents.length == 0) {
                 // Create new agents and add them to the agents array
                 for (const agent of result.positions) {
-                    const newAgent = scene.duplicateObject(name + agent.id, name, randomColor());
+                    const color = agent.type === 'predator' ? predatorColor : preyColor;
+                    const newAgent = scene.duplicateObject(name + agent.id, name, [...color]);
                     newAgent.id = agent.id;
                     newAgent.setPosition(agent.x, agent.y, agent.z);
                     // Store the initial position
@@ -97,6 +102,9 @@ export async function getAgents(
                         // Update the agent's position
                         current_agent.oldPosArray = current_agent.posArray;
                         current_agent.setPosition(agent.x, agent.y, agent.z);
+                        current_agent.color = agent.type === 'predator'
+                            ? [...predatorColor]
+                            : [...preyColor];
                     }
 
                     //console.log("OLD: ", current_agent.oldPosArray,
@@ -107,6 +115,29 @@ export async function getAgents(
 
     } catch (error) {
         // Log any errors that occur during the request
+        console.log(error);
+    }
+}
+
+export async function getTrafficLights(scene: Scene, name: string): Promise<void> {
+    try {
+        const response = await fetch(agent_server_uri + 'getTrafficLights');
+        if (!response.ok) return;
+
+        const result = await response.json();
+        for (const light of result.positions) {
+            let trafficLight = trafficLights.find((object3d) => object3d.id === light.id);
+            if (!trafficLight) {
+                trafficLight = scene.duplicateObject(name + light.id, name, [1, 0, 0, 1]);
+                trafficLight.id = light.id;
+                trafficLights.push(trafficLight);
+            }
+            trafficLight.setPosition(light.x, 2, light.z);
+            trafficLight.color = light.state
+                ? [0.1, 0.95, 0.2, 1]
+                : [1, 0.06, 0.04, 1];
+        }
+    } catch (error) {
         console.log(error);
     }
 }
@@ -129,7 +160,7 @@ export async function getObstacles(
 
             // Create new obstacles and add them to the obstacles array
             for (const obstacle of result.positions) {
-                const newObstacle = scene.duplicateObject(name + obstacle.id, name, randomColor());
+                const newObstacle = scene.duplicateObject(name + obstacle.id, name, [...staticAgentColor]);
                 newObstacle.id = obstacle.id;
                 newObstacle.setPosition(obstacle.x, obstacle.y, obstacle.z);
                 obstacles.push(newObstacle);
@@ -158,7 +189,7 @@ export async function update(
         // Check if the response was successful
         if (response.ok) {
             // Retrieve the updated agent positions
-            await getAgents(scene, name);
+            await Promise.all([getAgents(scene, name), getTrafficLights(scene, name)]);
             // Log a message indicating that the agents have been updated
             //console.log("Updated agents");
         }
