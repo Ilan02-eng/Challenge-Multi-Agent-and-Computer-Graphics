@@ -66,11 +66,27 @@ class CityModel(Model):
         Predator(self,road_cells[0])
 
         #se crean los agentes
-        for i in range(self.num_agents):
-            Prey(self,road_cells[i+1])
+        self.corners = [
+            self.grid[(0,0)],
+            self.grid[(self.width-1,0)],
+            self.grid[(0,self.height -1)],
+            self.grid[(self.width-1, self.height -1)],
+        ]
+        self.prey_created = 0
+        self.spawn_prey()
 
         self.running = True
 
+
+    def spawn_prey(self):
+        #creates prey in the corners
+        for corner in self.corners:
+            if self.prey_created<self.num_agents and not any(isinstance(a, Car) for a in corner.agents):
+                Prey(self, corner)
+                self.prey_created += 1
+
     def step(self):
-        """Advance the model by one step."""
+        self.spawn_prey()
         self.agents.shuffle_do("step")
+        """Advance the model by one step."""
+

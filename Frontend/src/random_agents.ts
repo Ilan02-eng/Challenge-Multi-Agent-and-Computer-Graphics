@@ -3,12 +3,7 @@
  * Using the custom Object3D class.
  *
  * The scene shows colored cubes.
- *
- * Requires running the server from the TC2008B repo:
- * TC2008B/BaseProject/Backend/agents_server.py
- *
- * Gilberto Echeverria
- * 2026-09-04
+
  */
 
 

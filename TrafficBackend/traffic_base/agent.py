@@ -69,6 +69,8 @@ class Car(CellAgent):
         elif len(side_cells) > 0:
             self.cell =self.random.choice(side_cells)
 
+
+
     def step(self):
         #determinesthe new direction it will take
         self.move()
