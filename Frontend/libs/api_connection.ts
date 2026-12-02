@@ -77,41 +77,27 @@ export async function getAgents(
             // Log the agent positions
             //console.log("getAgents positions: ", result.positions)
 
-            // Check if the agents array is empty
-            if (agents.length == 0) {
                 // Create new agents and add them to the agents array
-                for (const agent of result.positions) {
-                    const color = agent.type === 'predator' ? predatorColor : preyColor;
+            for (const agent of result.positions) {
+                const color = agent.type === 'predator' ? predatorColor : preyColor;
+                const current_agent = agents.find((object3d) => object3d.id == agent.id);
+                    
+                if (current_agent == undefined){
                     const newAgent = scene.duplicateObject(name + agent.id, name, [...color]);
                     newAgent.id = agent.id;
                     newAgent.setPosition(agent.x, agent.y, agent.z);
-                    // Store the initial position
+                        // Store the initial position
                     newAgent['oldPosArray'] = newAgent.posArray;
                     agents.push(newAgent);
-                }
-                // Log the agents array
-                //console.log("Agents:", agents);
+                } else {
+                    current_agent.oldPosArray = current_agent.posArray;
+                    current_agent.setPosition(agent.x, agent.y, agent.z);
+                    current_agent.color =[...color];
 
-            } else {
-                // Update the positions of existing agents
-                for (const agent of result.positions) {
-                    const current_agent = agents.find((object3d) => object3d.id == agent.id);
-
-                    // Check if the agent exists in the agents array
-                    if(current_agent != undefined){
-                        // Update the agent's position
-                        current_agent.oldPosArray = current_agent.posArray;
-                        current_agent.setPosition(agent.x, agent.y, agent.z);
-                        current_agent.color = agent.type === 'predator'
-                            ? [...predatorColor]
-                            : [...preyColor];
-                    }
-
-                    //console.log("OLD: ", current_agent.oldPosArray,
-                    //            " NEW: ", current_agent.posArray);
                 }
             }
         }
+        
 
     } catch (error) {
         // Log any errors that occur during the request

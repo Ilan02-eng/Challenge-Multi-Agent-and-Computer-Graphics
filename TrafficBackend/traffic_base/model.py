@@ -73,6 +73,7 @@ class CityModel(Model):
             self.grid[(self.width-1, self.height -1)],
         ]
         self.prey_created = 0
+        self.spawn_interval = 3
         self.spawn_prey()
 
         self.running = True
@@ -86,7 +87,8 @@ class CityModel(Model):
                 self.prey_created += 1
 
     def step(self):
-        self.spawn_prey()
+        if self.steps % self.spawn_interval == 0:
+            self.spawn_prey()
         self.agents.shuffle_do("step")
         """Advance the model by one step."""
 
