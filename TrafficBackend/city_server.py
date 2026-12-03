@@ -139,8 +139,22 @@ def getTrafficLights():
                 "id": str(light.unique_id),
                 "state": light.state,
                 "x": coordinate[0],
-                "y": 2,
+                "y": 1,
                 "z": coordinate[1],
+                # A signal faces the direction from which cars approach it.
+                # Read the directed road on the neighboring cell that enters
+                # this light, so the frontend can orient the squid correctly.
+                "direction": next((
+                    road.direction
+                    for dx, dy, entering_direction in [
+                        (-1, 0, "Right"), (1, 0, "Left"),
+                        (0, -1, "Up"), (0, 1, "Down"),
+                    ]
+                    for nx, ny in [(coordinate[0] + dx, coordinate[1] + dy)]
+                    if 0 <= nx < cityModel.width and 0 <= ny < cityModel.height
+                    for road in cityModel.grid[(nx, ny)].agents
+                    if isinstance(road, Road) and road.direction == entering_direction
+                ), None),
             }
             for cell in lightCells
             for coordinate in [cell.coordinate]

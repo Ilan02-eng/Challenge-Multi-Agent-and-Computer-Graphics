@@ -5,6 +5,7 @@ export interface Material {
     Ka?: number[];
     Ks?: number[];
     Kd?: number[];
+    opacity?: number;
 }
 
 /** Source strings for one model. Keep OBJ and MTL data paired per model. */
@@ -43,6 +44,7 @@ export interface ObjArrays {
 export class ObjLoader {
     private materials: Record<string, Material> = {};
     private materialInUse: Material | undefined;
+    private materialInUseName = '';
 
     /**
      * Parse models under stable names such as `prey`, `predator`, and
@@ -103,8 +105,10 @@ export class ObjLoader {
                     : obj.textures[vertex.texture]));
                 arrays.a_color.data.push(
                     ...(this.materialInUse?.Kd?.slice(0, 3) ?? [0.4, 0.4, 0.4]),
-                    1,
+                    this.materialInUse?.opacity ?? 1,
                 );
+                const materialName = this.materialInUseName.toLowerCase();
+                arrays.a_signal.data.push(materialName === 'signal' ? 1 : materialName === 'signal_body' ? 0.62 : 0);
             }
         }
     }
@@ -116,8 +120,10 @@ export class ObjLoader {
             a_color: { numComponents: 4, data: [] },
             a_normal: { numComponents: 3, data: [] },
             a_texCoord: { numComponents: 2, data: [] },
+            a_signal: { numComponents: 1, data: [] },
         };
         this.materialInUse = undefined;
+        this.materialInUseName = '';
 
         for (const rawLine of objString.split(/\r?\n/)) {
             const line = rawLine.split('#', 1)[0].trim();
@@ -138,7 +144,8 @@ export class ObjLoader {
                     this.parseFace(parts, obj, arrays);
                     break;
                 case 'usemtl':
-                    this.materialInUse = this.materials[parts[1]];
+                    this.materialInUseName = parts[1] ?? '';
+                    this.materialInUse = this.materials[this.materialInUseName];
                     break;
             }
         }
@@ -166,6 +173,8 @@ export class ObjLoader {
             if (keyword === 'Ka') currentMaterial.Ka = numbers;
             if (keyword === 'Kd') currentMaterial.Kd = numbers;
             if (keyword === 'Ks') currentMaterial.Ks = numbers;
+            if (keyword === 'd') currentMaterial.opacity = numbers[0];
+            if (keyword === 'Tr') currentMaterial.opacity = 1 - numbers[0];
         }
     }
 }

@@ -19,8 +19,6 @@ export const agents: Object3DProgram[] = [];
 export const obstacles: Object3DProgram[] = [];
 export const trafficLights: Object3DProgram[] = [];
 
-const preyColor = [0.12, 0.68, 0.95, 1] as const;
-const predatorColor = [1, 0.24, 0.08, 1] as const;
 const staticAgentColor = [0.72, 0.75, 0.78, 1] as const;
 
 // Define the data object to send to the server
@@ -79,20 +77,42 @@ export async function getAgents(
 
                 // Create new agents and add them to the agents array
             for (const agent of result.positions) {
-                const color = agent.type === 'predator' ? predatorColor : preyColor;
-                const current_agent = agents.find((object3d) => object3d.id == agent.id);
+                const modelName = agent.type === 'predator' ? 'shark' : 'fish';
+                const currentIndex = agents.findIndex((object3d) => object3d.id == agent.id);
+                const current_agent = currentIndex >= 0 ? agents[currentIndex] : undefined;
                     
-                if (current_agent == undefined){
-                    const newAgent = scene.duplicateObject(name + agent.id, name, [...color]);
+                if (current_agent == undefined || current_agent.geometryName !== modelName){
+                    const newAgent = scene.duplicateObject(name + agent.id, modelName, [1, 1, 1, 1]);
                     newAgent.id = agent.id;
                     newAgent.setPosition(agent.x, agent.y, agent.z);
+                    newAgent.motionFrom = newAgent.posArray;
+                    newAgent.motionTo = newAgent.posArray;
+                    newAgent.motionElapsed = newAgent.motionDuration;
+                    newAgent.swimPhase = (Number(agent.id) || agents.length) * 1.71;
+                    if (current_agent) {
+                        newAgent.transforms.rr.y = current_agent.transforms.rr.y;
+                        newAgent.targetYaw = current_agent.targetYaw;
+                    }
                         // Store the initial position
                     newAgent['oldPosArray'] = newAgent.posArray;
-                    agents.push(newAgent);
+                    if (currentIndex >= 0) agents[currentIndex] = newAgent;
+                    else agents.push(newAgent);
                 } else {
-                    current_agent.oldPosArray = current_agent.posArray;
-                    current_agent.setPosition(agent.x, agent.y, agent.z);
-                    current_agent.color =[...color];
+                    const previousPosition = current_agent.motionTo;
+                    const directionX = agent.x - previousPosition[0];
+                    const directionZ = agent.z - previousPosition[2];
+                    if (Math.hypot(directionX, directionZ) > 1e-4) {
+                        // The fish and shark models are authored facing +X.
+                        // These models face +X; M4.rotationY maps +X toward -Z
+                        // for positive yaw, so negate the world-space heading.
+                        current_agent.targetYaw = -Math.atan2(directionZ, directionX);
+                    }
+                    current_agent.motionFrom = current_agent.posArray;
+                    current_agent.motionTo = new Float32Array([agent.x, agent.y, agent.z]);
+                    current_agent.motionElapsed = 0;
+                    current_agent.motionDuration = 1000;
+                    current_agent.oldPosArray = current_agent.motionFrom;
+                    current_agent.color = [1, 1, 1, 1];
 
                 }
             }
@@ -121,11 +141,21 @@ export async function getTrafficLights(scene: Scene, name: string): Promise<void
         for (const light of result.positions) {
             let trafficLight = trafficLights.find((object3d) => object3d.id === light.id);
             if (!trafficLight) {
-                trafficLight = scene.duplicateObject(name + light.id, name, [1, 0, 0, 1]);
+                trafficLight = scene.duplicateObject(name + light.id, 'lights', [1, 1, 1, 1]);
                 trafficLight.id = light.id;
                 trafficLights.push(trafficLight);
             }
             trafficLight.setPosition(light.x, 2, light.z);
+            if (light.direction) {
+                const approach = {
+                    Right: [1, 0], Left: [-1, 0], Up: [0, 1], Down: [0, -1],
+                }[light.direction as 'Right' | 'Left' | 'Up' | 'Down'];
+                if (approach) {
+                    // Squid faces +Z in its model. Point it toward incoming
+                    // traffic along the adjacent road lane.
+                    trafficLight.targetYaw = Math.atan2(approach[0], approach[1]);
+                }
+            }
             trafficLight.color = light.state
                 ? [0.1, 0.95, 0.2, 1]
                 : [1, 0.06, 0.04, 1];

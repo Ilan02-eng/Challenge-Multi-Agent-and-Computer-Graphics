@@ -1,0 +1,9 @@
+newmtl stem
+Ka 0.08 0.16 0.05
+Kd 0.24 0.48 0.13
+newmtl leaf_light
+Ka 0.12 0.24 0.06
+Kd 0.37 0.66 0.19
+newmtl leaf_dark
+Ka 0.07 0.18 0.05
+Kd 0.22 0.48 0.12
