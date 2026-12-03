@@ -67,7 +67,7 @@ export abstract class Scene {
         color: Color
     ): Object3DProgram {
         const programInfo = this.getProgram(programName);
-        const object = new Object3DProgram(this.gl, programInfo, arrays, color);
+        const object = new Object3DProgram(this.gl, programInfo, arrays, color, name);
         this.objects.set(name, object);
         return object;
     }

@@ -11,7 +11,7 @@
 import * as twgl from 'twgl-base.js';
 import { V3 } from '../libs/3d-lib.js';
 import { type Color } from '../libs/color.js';
-import { ObjectTransforms } from '../libs/vecXYZ.js';
+import type { ObjectTransforms } from '../libs/vecXYZ.js';
 
 export function createDefaultTransforms(): ObjectTransforms {
     return {
@@ -53,6 +53,13 @@ export class GeometryTemplate {
 }
 
 export class Object3DProgram {
+    geometryName: string;
+    targetYaw: number = 0;
+    motionFrom: ReturnType<typeof V3.create> = V3.create(0, 0, 0);
+    motionTo: ReturnType<typeof V3.create> = V3.create(0, 0, 0);
+    motionElapsed: number = 0;
+    motionDuration: number = 900;
+    swimPhase: number = 0;
     transforms: ObjectTransforms;
     color: Color;
     shininess: number = 100;
@@ -66,9 +73,11 @@ export class Object3DProgram {
         gl: WebGL2RenderingContext,
         programInfo: twgl.ProgramInfo,
         arrays: twgl.Arrays,
-        color: Color
+        color: Color,
+        geometryName: string = 'cube'
     ) {
         this.template = new GeometryTemplate(gl, programInfo, arrays);
+        this.geometryName = geometryName;
         this.transforms = createDefaultTransforms();
         this.color = color;
     }
@@ -113,6 +122,13 @@ export class Object3DProgram {
     clone(color: Color = [...this.color] as Color): Object3DProgram {
         const copy = Object.create(Object3DProgram.prototype) as Object3DProgram;
         (copy as { template: GeometryTemplate }).template = this.template;
+        copy.geometryName = this.geometryName;
+        copy.targetYaw = this.targetYaw;
+        copy.motionFrom = V3.create(this.motionFrom[0], this.motionFrom[1], this.motionFrom[2]);
+        copy.motionTo = V3.create(this.motionTo[0], this.motionTo[1], this.motionTo[2]);
+        copy.motionElapsed = this.motionElapsed;
+        copy.motionDuration = this.motionDuration;
+        copy.swimPhase = this.swimPhase;
         copy.color = color;
         copy.transforms = cloneTransforms(this.transforms);
         return copy;
