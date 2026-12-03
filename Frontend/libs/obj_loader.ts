@@ -1,195 +1,171 @@
 'use strict';
 
-// Description of the material properties that can be read from an MTL file
 export interface Material {
-    Ns?: number;  // Specular coefficient ("Shininess")
-    Ka?: number[];  // The ambient a_color
-    Ks?: number[];  // The specular a_color
-    Kd?: number[];  // The diffuse color
+    Ns?: number;
+    Ka?: number[];
+    Ks?: number[];
+    Kd?: number[];
 }
 
-interface FaceRecord {
-    v: string;  // Vertex index
-    t?: string;  // Texture index (optional)
-    n?: string;  // Normal index (optional)
+/** Source strings for one model. Keep OBJ and MTL data paired per model. */
+export interface ObjModelSource {
+    obj: string;
+    mtl?: string;
 }
 
-// Temporary arrays to store the values in the OBJ file
 interface ObjData {
     vertices: number[][];
     normals: number[][];
     textures: number[][];
-    faces: FaceRecord[];
 }
 
-interface AtrributeArray {
+interface ObjFaceVertex {
+    position?: number;
+    texture?: number;
+    normal?: number;
+}
+
+interface AttributeArray {
     numComponents: number;
     data: number[];
 }
 
-// Final structure to be extported, in the format expected by WebGL
+/** Vertex arrays for one model, ready for TWGL/WebGL. */
 export interface ObjArrays {
-    a_position: AtrributeArray;
-    a_color: AtrributeArray;
-    a_normal: AtrributeArray;
-    a_texCoord: AtrributeArray;
+    [attributeName: string]: AttributeArray;
+    a_position: AttributeArray;
+    a_color: AttributeArray;
+    a_normal: AttributeArray;
+    a_texCoord: AttributeArray;
 }
 
+/** Parse one OBJ, or a named set of OBJ models, into independent mesh arrays. */
 export class ObjLoader {
     private materials: Record<string, Material> = {};
-    private materialInUse: Material | undefined = undefined;
+    private materialInUse: Material | undefined;
 
-    /*
-     * Extract the elements in a face as encoded in an OBJ file.
-     * As faces are read, pass the information into the array that will be used
-     * to draw the object in WebGL.
-     *
-     * Receives:
-     *  - parts: an array of strings found after the 'f' in the OBJ file.
-     *  - objData: arrays with the values for vertex positions, vertex normals
-     *       and texture coordinates. All previously read from the file.
-     *  - arrays: structure that will be filled with the correspoinding data
-     *       in the order required.
+    /**
+     * Parse models under stable names such as `prey`, `predator`, and
+     * `trafficLight`. Each model gets separate material state and geometry.
      */
-    parseFace(parts: string[], objData: ObjData, arrays: ObjArrays) {
-        // A face in OBJ looks like:  f 2164/65/2164 2172/76/2172 1725/77/1725
-        // This represents a triangle, delimited by vertices 2164, 2172 and 1725.
-        // The texture coordinates are 65, 76 and 77.
-        // The normals corresponding to the vertices are: 2164, 2172 and 1725.
-
-        // If a face contains texutures or normals, split them into an array
-        // The result of the following line should look like:
-        // [['2164', '65, '2164'], ['2172', '76', '2172'], ['1725', '77', '1725']]
-        let faceVerts: string[][] = parts.slice(1).map(face => face.split('/'));
-
-        faceVerts.forEach(vert => {
-            const vertex = vert.join('') != '' ? Number(vert) : undefined
-            if (vertex !== undefined) {
-                // console.log(objData.vertices[vert[0]])
-
-                const vIndex = Number(vert[0]);
-                // First element is the vertex index
-                arrays.a_position.data.push(...objData.vertices[vIndex]);
-
-                // Second element is the texture index
-                if (vert.length > 1 && vert[1] != "") {
-                    const tIndex = Number(vert[1]);
-                    arrays.a_texCoord.data.push(...objData.textures[tIndex]);
-                }
-                // Third element is the normal index
-                if (vert.length > 2 && vert[2] != "") {
-                    const nIndex = Number(vert[2]);
-                    arrays.a_normal.data.push(...objData.normals[nIndex]);
-                }
-
-                // Assign the color for the vertex
-                if (this.materialInUse?.Kd) {
-                    arrays.a_color.data.push(...this.materialInUse.Kd, 1);
-                } else {
-                    // Force a color for each vertex
-                    arrays.a_color.data.push(0.4, 0.4, 0.4, 1);
-                }
-                // This is not really necessary, but just in case
-                objData.faces.push({v: vert[0], t: vert[1], n: vert[2]});
-            }
-        });
+    loadObjects(sources: Record<string, ObjModelSource>): Map<string, ObjArrays> {
+        const models = new Map<string, ObjArrays>();
+        for (const [name, source] of Object.entries(sources)) {
+            const modelLoader = new ObjLoader();
+            if (source.mtl) modelLoader.loadMtl(source.mtl);
+            models.set(name, modelLoader.loadObj(source.obj));
+        }
+        return models;
     }
 
-    /*
-     * Read the contents of an OBJ file received as a string.
-     * Return an object called arrays, with the arrays necessary to build a
-     * Vertex Array Object (VAO) for WebGL.
-     */
+    private resolveIndex(value: string | undefined, count: number): number | undefined {
+        if (!value) return undefined;
+        const rawIndex = Number(value);
+        if (!Number.isInteger(rawIndex) || rawIndex === 0) return undefined;
+        const index = rawIndex > 0 ? rawIndex - 1 : count + rawIndex;
+        return index >= 0 && index < count ? index : undefined;
+    }
+
+    private parseFace(parts: string[], obj: ObjData, arrays: ObjArrays): void {
+        const face: ObjFaceVertex[] = parts.slice(1).map((part) => {
+            const [position, texture, normal] = part.split('/');
+            return {
+                position: this.resolveIndex(position, obj.vertices.length),
+                texture: this.resolveIndex(texture, obj.textures.length),
+                normal: this.resolveIndex(normal, obj.normals.length),
+            };
+        });
+        if (face.length < 3 || face.some((vertex) => vertex.position === undefined)) return;
+
+        // Triangulate polygons while preserving OBJ's separate position/UV/normal indices.
+        for (let index = 1; index < face.length - 1; index++) {
+            const triangle = [face[0], face[index], face[index + 1]];
+            const p0 = obj.vertices[triangle[0].position!];
+            const p1 = obj.vertices[triangle[1].position!];
+            const p2 = obj.vertices[triangle[2].position!];
+            const edgeA = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+            const edgeB = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+            const faceNormal = [
+                edgeA[1] * edgeB[2] - edgeA[2] * edgeB[1],
+                edgeA[2] * edgeB[0] - edgeA[0] * edgeB[2],
+                edgeA[0] * edgeB[1] - edgeA[1] * edgeB[0],
+            ];
+            const length = Math.hypot(...faceNormal) || 1;
+            const fallbackNormal = faceNormal.map((component) => component / length);
+
+            for (const vertex of triangle) {
+                arrays.a_position.data.push(...obj.vertices[vertex.position!]);
+                arrays.a_normal.data.push(...(vertex.normal === undefined
+                    ? fallbackNormal
+                    : obj.normals[vertex.normal]));
+                arrays.a_texCoord.data.push(...(vertex.texture === undefined
+                    ? [0, 0]
+                    : obj.textures[vertex.texture]));
+                arrays.a_color.data.push(
+                    ...(this.materialInUse?.Kd?.slice(0, 3) ?? [0.4, 0.4, 0.4]),
+                    1,
+                );
+            }
+        }
+    }
+
     loadObj(objString: string): ObjArrays {
-
-        // Initialize a dummy item in the lists as index 0
-        // This will make it easier to handle indices starting at 1 as used by OBJ
-        const objData: ObjData = {
-            vertices: [ [0, 0, 0] ],
-            normals: [ [0, 0, 0] ],
-            textures: [ [0, 0, 0] ],
-            faces: [ ],
-        };
-
-        // The array with the attributes that will be passed to WebGL
+        const obj: ObjData = { vertices: [], normals: [], textures: [] };
         const arrays: ObjArrays = {
-            a_position: { numComponents: 3, data: [ ] },
-            a_color:    { numComponents: 4, data: [ ] },
-            a_normal:   { numComponents: 3, data: [ ] },
-            a_texCoord: { numComponents: 2, data: [ ] }
+            a_position: { numComponents: 3, data: [] },
+            a_color: { numComponents: 4, data: [] },
+            a_normal: { numComponents: 3, data: [] },
+            a_texCoord: { numComponents: 2, data: [] },
         };
+        this.materialInUse = undefined;
 
-        let partInfo: number[];
-        const lines = objString.split('\n');
-        lines.forEach(line => {
+        for (const rawLine of objString.split(/\r?\n/)) {
+            const line = rawLine.split('#', 1)[0].trim();
+            if (!line) continue;
             const parts = line.split(/\s+/);
+            const values = parts.slice(1).map(Number);
             switch (parts[0]) {
                 case 'v':
-                    // Ignore the first part (the keyword),
-                    // remove any empty elements and convert them into a number
-                    partInfo = parts.slice(1).filter(v => v != '').map(Number);
-                    objData.vertices.push(partInfo);
+                    if (values.length >= 3) obj.vertices.push(values.slice(0, 3));
                     break;
                 case 'vn':
-                    partInfo = parts.slice(1).filter(vn => vn != '').map(Number);
-                    objData.normals.push(partInfo);
+                    if (values.length >= 3) obj.normals.push(values.slice(0, 3));
                     break;
                 case 'vt':
-                    partInfo = parts.slice(1).filter(vt => vt != '').map(Number);
-                    objData.textures.push(partInfo);
+                    if (values.length >= 1) obj.textures.push([values[0], values[1] ?? 0]);
                     break;
                 case 'f':
-                    this.parseFace(parts, objData, arrays);
+                    this.parseFace(parts, obj, arrays);
                     break;
                 case 'usemtl':
-                    // Check that the material is defined in the MTL file
-                    if (Object.prototype.hasOwnProperty.call(this.materials, parts[1])) {
-                        // Set the active material to asign it to any face read afterwards
-                        this.materialInUse = this.materials[parts[1]];
-                    }
+                    this.materialInUse = this.materials[parts[1]];
                     break;
             }
-        });
+        }
 
-        //console.log("ATTRIBUTES:")
-        //console.log(arrays);
-
-        //console.log("OBJ DATA:")
-        //console.log(objData);
-
+        if (arrays.a_position.data.length === 0) {
+            throw new Error('OBJ file contains no valid faces.');
+        }
         return arrays;
     }
 
-    /*
-     * Read the contents of an MTL file received as a string
-     * Return an object containing all the materials described inside,
-     * with their illumination attributes.
-     */
     loadMtl(mtlString: string): void {
-        let currentMtl: Material = {};
-
-        let lines = mtlString.split('\n');
-        lines.forEach(line => {
-            const parts = line.split(/\s+/);
-            switch (parts[0]) {
-                case 'newmtl':
-                    // Add a new entry into the object
-                    this.materials[parts[1]] = {};
-                    currentMtl = this.materials[parts[1]];
-                    break;
-                case 'Ns':  // Specular coefficient ("Shininess")
-                    currentMtl.Ns = Number(parts[1]);
-                    break;
-                case 'Kd':  // The diffuse color
-                    currentMtl.Kd = parts.slice(1).filter(v => v != '').map(Number);
-                    break;
-                case 'Ka':  // The ambient color
-                    currentMtl.Ka = parts.slice(1).filter(v => v != '').map(Number);
-                    break;
-                case 'Ks':  // The specular color
-                    currentMtl.Ks = parts.slice(1).filter(v => v != '').map(Number);
-                    break;
+        this.materials = {};
+        let currentMaterial: Material | undefined;
+        for (const rawLine of mtlString.split(/\r?\n/)) {
+            const line = rawLine.split('#', 1)[0].trim();
+            if (!line) continue;
+            const [keyword, ...values] = line.split(/\s+/);
+            if (keyword === 'newmtl') {
+                currentMaterial = this.materials[values[0]] = {};
+                continue;
             }
-        });
+            if (!currentMaterial) continue;
+            const numbers = values.map(Number);
+            if (keyword === 'Ns') currentMaterial.Ns = numbers[0];
+            if (keyword === 'Ka') currentMaterial.Ka = numbers;
+            if (keyword === 'Kd') currentMaterial.Kd = numbers;
+            if (keyword === 'Ks') currentMaterial.Ks = numbers;
+        }
     }
 }

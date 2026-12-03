@@ -16,6 +16,7 @@ import { Scene } from '../libs/scene_multi_shader.js';
 import { randomColor } from '../libs/color.ts';
 import { Object3DProgram } from '../libs/object3d_multi_shader.ts';
 import { Camera3D } from '../libs/camera3d.ts';
+import { Light3D } from '../libs/light3d.ts';
 import { cubeFaceColors } from '../libs/shapes.ts';
 
 // Functions and arrays for the communication with the API
@@ -23,8 +24,8 @@ import { agents, obstacles, trafficLights, initAgentsModel,
          update, getAgents, getObstacles, getTrafficLights } from '../libs/api_connection.js';
 
 // Define the shader code, using GLSL 3.00
-import vsColorGLSL from '../assets/shaders/vs_color.glsl?raw';
-import fsColorGLSL from '../assets/shaders/fs_color.glsl?raw';
+import vsPhongGLSL from '../assets/shaders/vs_phong.glsl?raw';
+import fsPhongGLSL from '../assets/shaders/fs_phong.glsl?raw';
 
 class APIConnectionScene extends Scene {
 
@@ -42,11 +43,12 @@ class APIConnectionScene extends Scene {
     // Duration of the animation in milliseconds
     camera: Camera3D;
     object: Object3DProgram;
+    sceneLights: Light3D[] = [];
     elapsed: number = 0;
 
     constructor(gl: WebGL2RenderingContext) {
         super(gl, {
-            color: {vs: vsColorGLSL, fs: fsColorGLSL},
+            phong: {vs: vsPhongGLSL, fs: fsPhongGLSL},
         });
 
         // Configure the camera for this scene
@@ -62,8 +64,18 @@ class APIConnectionScene extends Scene {
         // Make the camera respond to keyboard events
         this.camera.setupControls(gl.canvas as HTMLCanvasElement);
 
+        // Fixed scene light. Ambient and diffuse Phong terms keep the cubes
+        // visible without adding light controls or a light marker to the GUI.
+        this.sceneLights.push(new Light3D(
+            0,
+            [14, 22, 14],
+            [0.6, 0.6, 0.6, 1],
+            [1.0, 1.0, 1.0, 1],
+            [0, 0, 0, 1],
+        ));
+
         // Create a base cube object to be replicated in the scene
-        this.object = this.addObject('cube', 'color', cubeFaceColors(0.5), randomColor());
+        this.object = this.addObject('cube', 'phong', cubeFaceColors(0.5), randomColor());
     }
 
     prepareObject(object: Object3DProgram, viewProjectionMatrix: Mat4): void {
@@ -101,9 +113,6 @@ class APIConnectionScene extends Scene {
             u_worldInverseTransform: normalMat,
             u_ambientColor: object.color,
             u_diffuseColor: object.color,
-            u_specularColor: object.color,
-            u_shininess: object.shininess,
-            u_tint: object.color,
         }
 
         this.drawObject('cube', uniforms);
@@ -123,7 +132,9 @@ class APIConnectionScene extends Scene {
 
         // Scene uniforms
         const globalUniforms = {
-            u_viewWorldPosition: this.camera.posArray,
+            u_lightWorldPosition: this.sceneLights[0].posArray,
+            u_ambientLight: this.sceneLights[0].ambient,
+            u_diffuseLight: this.sceneLights[0].diffuse,
         }
         // Set the global uniforms for all the programs used
         for (const [_name, program] of this.programs) {
