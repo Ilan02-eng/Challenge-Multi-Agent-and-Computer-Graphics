@@ -66,7 +66,7 @@ class Prey(Car):
         #creates prey
         super().__init__(model, cell)
         #range 
-        self.vision = 4
+        self.vision = 7
     
     def distance_to_predator (self,coordinate):
         closest = None
