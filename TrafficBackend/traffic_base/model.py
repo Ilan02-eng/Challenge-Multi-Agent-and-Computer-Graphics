@@ -78,6 +78,8 @@ class CityModel(Model):
             self.grid[(self.width-1, self.height -1)],
         ]
         self.prey_created = 0
+        self.prey_arrived = 0
+        self.prey_eaten = 0
         self.spawn_interval = 3
         self.spawn_prey()
 

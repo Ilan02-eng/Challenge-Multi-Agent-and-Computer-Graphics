@@ -122,11 +122,15 @@ class Prey(Car):
             self.move()
     def arrive(self):
         self.model.prey_created -=1
+        self.model.prey_arrived +=1
         super().arrive()
     def be_eaten(self):
         #prey gets eacten and a new oe appears in the corner
         self.model.prey_created -= 1
+        self.model.prey_eaten += 1
         self.remove()
+
+
 
 class Predator (Car):
     """predator"""

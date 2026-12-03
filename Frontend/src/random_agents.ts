@@ -20,9 +20,10 @@ import { Light3D } from '../libs/light3d.ts';
 import { cubeFaceColors } from '../libs/shapes.ts';
 import { ObjLoader } from '../libs/obj_loader.ts';
 
+
 // Functions and arrays for the communication with the API
 import { agents, trafficLights, initAgentsModel,
-         update, getAgents, getTrafficLights } from '../libs/api_connection.js';
+         update, getAgents, getTrafficLights,stats} from '../libs/api_connection.js';
 
 // Define the shader code, using GLSL 3.00
 import vsPhongGLSL from '../assets/shaders/vs_phong.glsl?raw';
@@ -164,6 +165,7 @@ class APIConnectionScene extends Scene {
             z: 10,
         },
         updateDelay: 1000,
+        numAgents: 20,
     };
 
     // Duration of the animation in milliseconds
@@ -400,6 +402,14 @@ class APIConnectionScene extends Scene {
         const animFolder = gui.addFolder('Animation:')
 
         animFolder.add( this.settings, 'updateDelay', 0, 2000)
+
+        const simFolder = gui.addFolder('Simulation:')
+
+        simFolder.add(this.settings,'numAgents', 1, 40,1).name('#Agents:').onFinishChange((value: number)=> initAgentsModel(value));
+
+        simFolder.add(stats, 'arrived').name('Arrived Prey:').listen().disable();
+
+        simFolder.add(stats, 'eaten').name ('Eaten Prey:').listen().disable();
     }
 }
 

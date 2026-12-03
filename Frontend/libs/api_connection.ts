@@ -18,6 +18,7 @@ const agent_server_uri = "http://localhost:8585/";
 export const agents: Object3DProgram[] = [];
 export const obstacles: Object3DProgram[] = [];
 export const trafficLights: Object3DProgram[] = [];
+export const stats = {arrived: 0, eaten: 0};
 
 const staticAgentColor = [0.72, 0.75, 0.78, 1] as const;
 
@@ -34,13 +35,13 @@ const initData = {
 /*
  * Initializes the agents model by sending a POST request to the agent server.
  */
-export async function initAgentsModel() {
+export async function initAgentsModel(nAgents: number = initData.NAgents) {
     try {
         // Send a POST request to the agent server to initialize the model
         let response = await fetch(agent_server_uri + "init", {
             method: 'POST',
             headers: { 'Content-Type':'application/json' },
-            body: JSON.stringify(initData)
+            body: JSON.stringify( {...initData, NAgents: nAgents})
         });
 
         // Check if the response was successful
@@ -48,6 +49,9 @@ export async function initAgentsModel() {
             // Parse the response as JSON and log the message
             let result = await response.json();
             console.log(result.message);
+            agents.splice(0);
+            stats.arrived = 0;
+            stats.eaten = 0;
         }
 
     } catch (error) {
@@ -211,6 +215,9 @@ export async function update(
 
         // Check if the response was successful
         if (response.ok) {
+            const result = await response.json();
+            stats.arrived = result.arrived;
+            stats.eaten = result.eaten;
             // Retrieve the updated agent positions
             await Promise.all([getAgents(scene, name), getTrafficLights(scene, name)]);
             // Log a message indicating that the agents have been updated
