@@ -47,8 +47,17 @@ def initModel():
     return jsonify(
         {"message": f"Parameters recieved, model initiated.\nSize: {width}x{height}"}
     )
-
-
+@app.route("/settings", methods=["POST"])
+@cross_origin()
+def setSettings():
+    global cityModel
+    try:
+        cityModel.unlimited = bool(request.json.get("unlimited"))
+        cityModel.set_predator (bool(request.json.get("predator")))
+        return jsonify({"message":"Settings updated."})
+    except Exception as e:
+        print (e)
+        return jsonify({"message":"Error with the settings"}), 500
 # This route will be used to get the positions of the agents
 @app.route("/getAgents", methods=["GET"])
 @cross_origin()
@@ -183,6 +192,7 @@ def updateModel():
                     "currentStep": currentStep,
                     "arrived": cityModel.prey_arrived,
                     "eaten": cityModel.prey_eaten,
+                    "active": cityModel.prey_created,
                 }
             )
         except Exception as e:

@@ -18,7 +18,8 @@ const agent_server_uri = "http://localhost:8585/";
 export const agents: Object3DProgram[] = [];
 export const obstacles: Object3DProgram[] = [];
 export const trafficLights: Object3DProgram[] = [];
-export const stats = {arrived: 0, eaten: 0};
+export const stats = {arrived: 0, eaten: 0, active: 0};
+export const simSettings = {unlimited: false, predator: true};
 
 const staticAgentColor = [0.72, 0.75, 0.78, 1] as const;
 
@@ -52,10 +53,24 @@ export async function initAgentsModel(nAgents: number = initData.NAgents) {
             agents.splice(0);
             stats.arrived = 0;
             stats.eaten = 0;
+            stats.active = 0;
+            await sendSettings();
         }
 
     } catch (error) {
         // Log any errors that occur during the request
+        console.log(error);
+    }
+}
+
+export async function sendSettings(){
+    try {
+        await fetch(agent_server_uri +"settings",{
+            method: 'POST',
+            headers: {'Content-Type' : 'application/json'},
+            body : JSON.stringify(simSettings)
+        });
+    } catch (error){
         console.log(error);
     }
 }
@@ -216,6 +231,7 @@ export async function update(
             const result = await response.json();
             stats.arrived = Number(result.arrived ?? 0);
             stats.eaten = Number(result.eaten ?? 0);
+            stats.active =result.active;
             // Retrieve the updated agent positions
             await Promise.all([getAgents(scene, name), getTrafficLights(scene, name)]);
             // Log a message indicating that the agents have been updated

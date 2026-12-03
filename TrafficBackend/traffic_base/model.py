@@ -22,6 +22,8 @@ class CityModel(Model):
         dataDictionary = json.load(open("city_files/mapDictionary.json"))
 
         self.num_agents = N
+        self.unlimited = False
+        self.predator_enabled = True 
         self.traffic_lights = []
 
         # Load the map file. The map file is a text file where each character represents an agent.
@@ -87,7 +89,18 @@ class CityModel(Model):
 
     def spawn_predator(self):
         #creates the predator in a random road cell
+        if not self.predator_enabled:
+            return
         Predator(self,self.random.choice(self.road_cells))
+
+    def set_predator(self,enabled):
+        self.predator_enabled = enabled
+        predators = [a for a in self.agents if isinstance(a,Predator)]
+        if not enabled:
+            for predator in predators:
+                predator.remove()
+        elif len(predators)== 0:
+            self.spawn_predator()
 
     def choose_destination(self):
         taken = [a.destination for a in self.agents if isinstance(a,Car)]
@@ -156,7 +169,7 @@ class CityModel(Model):
     def spawn_prey(self):
         #creates prey in the corners
         for corner in self.corners:
-            if self.prey_created<self.num_agents and not any(isinstance(a, Car) for a in corner.agents):
+            if (self.prey_created or self.unlimited < self.num_agents) and not any(isinstance(a, Car) for a in corner.agents):
                 Prey(self, corner)
                 self.prey_created += 1
 

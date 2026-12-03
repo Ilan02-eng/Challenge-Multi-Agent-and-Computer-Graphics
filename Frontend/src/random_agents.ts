@@ -23,7 +23,7 @@ import { ObjLoader } from '../libs/obj_loader.ts';
 
 // Functions and arrays for the communication with the API
 import { agents, trafficLights, initAgentsModel,
-         update, getAgents, getTrafficLights,stats} from '../libs/api_connection.js';
+         update, getAgents, getTrafficLights,stats,simSettings,sendSettings} from '../libs/api_connection.js';
 
 // Define the shader code, using GLSL 3.00
 import vsPhongGLSL from '../assets/shaders/vs_phong.glsl?raw';
@@ -413,21 +413,30 @@ class APIConnectionScene extends Scene {
         const simFolder = gui.addFolder('Simulation:')
 
         simFolder.add(this.settings,'numAgents', 1, 40,1).name('#Agents:').onFinishChange(async (value: number) => {
-            this.isReinitializingAgents = true;
-            this.elapsed = 0;
-            try {
-                await this.pendingUpdate;
-                await initAgentsModel(value);
-                await getAgents(this, 'staticCube');
-            } finally {
-                this.elapsed = 0;
-                this.isReinitializingAgents = false;
-            }
-        });
+                this.isReinitializingAgents = true;
+                try {
+                    if (this.pendingUpdate) await this.pendingUpdate;
+                    await initAgentsModel(value);
+                } finally {
+                    this.isReinitializingAgents = false;
+                }
+            });
 
-        simFolder.add(stats, 'arrived').name('Arrived Prey:').listen().disable();
+        simFolder.add(simSettings, 'unlimited').name('Unlimited Spawn')
+        .onFinishChange((value : number)=>{
+            sendSettings();
+        })
 
-        simFolder.add(stats, 'eaten').name ('Eaten Prey:').listen().disable();
+        simFolder.add(simSettings, 'predator').name('Shark')
+        .onChange (()=>{
+            sendSettings();
+        })
+
+        simFolder.add(stats, 'active').name('Active Prey:').listen().disable();
+
+        simFolder.add(stats, 'arrived').name ('Arrived Prey:').listen().disable();
+
+        simFolder.add(stats, 'eaten').name('Eaten Prey'). listen().disable();
     }
 }
 
