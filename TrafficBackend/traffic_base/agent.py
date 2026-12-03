@@ -17,7 +17,7 @@ class Car(CellAgent):
         """
         super().__init__(model)
         self.cell = cell
-        self.direction =None
+        self.destination =None
         self.path =[]
 
     def plan(self):

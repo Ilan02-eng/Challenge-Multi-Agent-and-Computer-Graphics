@@ -58,13 +58,13 @@ class CityModel(Model):
                     elif col == "D":
                         agent = Destination(self, cell)
 
-       self.road_cells = [
+        self.road_cells = [
             cell for cell in self.grid.all_cells.cells
             if any (isinstance(a,Road) for a in cell.agents)
         ]
         self.destinations = [
-            cell for cell in self.grid.all.cells.cells
-            if any(isinstance(a,Road) for a in cell.agents)
+            cell for cell in self.grid.all_cells.cells
+            if any(isinstance(a,Destination) for a in cell.agents)
         ]
         self.graph =self.build_graph()
         #se crea un depredador
@@ -85,7 +85,7 @@ class CityModel(Model):
 
     def spawn_predator(self):
         #creates the predator in a random road cell
-        Predator(self,self.random.choice(self.road.cells))
+        Predator(self,self.random.choice(self.road_cells))
 
     def choose_destination(self):
         taken = [a.destination for a in self.agents if isinstance(a,Car)]
@@ -101,7 +101,7 @@ class CityModel(Model):
         elif direction == "Left":
             x-=1
         elif direction =="Up":
-            y*=1
+            y+=1
         elif direction == "Down":
             y -= 1
 
@@ -111,7 +111,7 @@ class CityModel(Model):
     
     def build_graph(self):
         #Grafo with A star
-        graph = nx.Digraph()
+        graph = nx.DiGraph()
         vertical =["Up", "Down"]
 
         for cell in self.grid.all_cells.cells:
@@ -132,24 +132,21 @@ class CityModel(Model):
                 if next_cell is None:
                     continue
 
-            for agent in next_cell.agents:
-                if isinstance(agent, Destination):
-                    graph.add_edge(cell.coordinate, next_cell.coordinate)
-                elif isinstance (agent, Traffic_Light):
-                    if side == direction:
-                        graph.add_edge(cell.coordinate,next_cell.coordintate)
-                elif isinstance (agent, Traffic_Light):
-                    if side == direction:
+                for agent in next_cell.agents:
+                    if isinstance(agent, Destination):
                         graph.add_edge(cell.coordinate, next_cell.coordinate)
-                elif isinstance(agent,Road):
-                    comes_against = self.cell_in_direction(next_cell, agent.direction) == cell
+                    elif isinstance (agent, Traffic_Light):
+                        if side == direction:
+                            graph.add_edge(cell.coordinate,next_cell.coordinate)
+                    elif isinstance(agent,Road):
+                        comes_against = self.cell_in_direction(next_cell, agent.direction) == cell
 
-                    if is_light and not comes_against:
-                        graph.add_edge(cell.coordinate, next_cell.coordinate)
-                    elif side == direction and not comes_against:
-                        graph.add.edge(cell.coordinate, next_cell.coordinate)
-                    elif direction is not None and (direction in vertical) != (side in vertical) and agent.direction == side:
-                        graph.add_edge(cell.coordinate, next_cell.coordinate)
+                        if is_light and not comes_against:
+                            graph.add_edge(cell.coordinate, next_cell.coordinate)
+                        elif side == direction and not comes_against:
+                            graph.add_edge(cell.coordinate, next_cell.coordinate)
+                        elif direction is not None and (direction in vertical) != (side in vertical) and agent.direction == side:
+                            graph.add_edge(cell.coordinate, next_cell.coordinate)
 
         return graph
 
