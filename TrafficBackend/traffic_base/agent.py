@@ -22,29 +22,35 @@ class Car(CellAgent):
 
     def plan(self):
         self.destination =self.model.choose_destination()
-        try:
-            nodes =nx.astar_path(self.model.graph,self.cell.coordinate, self.destination.coordinate, heuristic=manhattan,)
-            self.path = nodes[1:]
-        except (nx.NetworkXNoPath, nx.NodeNotFound):
-            self.destination = None
-            self.path = []
+        self.calculate_path()
 
-    def move(self):
-        if len(self.path)== 0:
-            self.plan()
-            if len(self.path) == 0:
-                return
+        def calculate_path(self):
+            try:
+                nodes =nx.astar_path(self.model.graph,self.cell.coordinate, self.destination.coordinate, heuristic=manhattan,)
+                self.path = nodes[1:]
+            except (nx.NetworkXNoPath, nx.NodeNotFound):
+                self.destination = None
+                self.path = []
+
+        def move(self):
+            if len(self.path)== 0:
+                if self.destination is None:
+                    self.plan()
+                else:
+                    self-calculate_path()
+                if len(self.path) == 0:
+                    return
             
-        next_cell =self.model.grid[self.path[0]]
+            next_cell =self.model.grid[self.path[0]]
 
-        for agent in next_cell.agents:
-            if isinstance(agent,Traffic_Light) and not agent.state:
-                return
-            if isinstance(agent,Car):
-                return
+            for agent in next_cell.agents:
+                if isinstance(agent,Traffic_Light) and not agent.state:
+                    return
+            self.cell = next_cell
+            self.path.pop(0)
 
-        self.cell = next_cell
-        self.path.pop(0)
+            if len(self.path)==0:
+                self.arrive()
 
         if len(self.path) == 0:
             self.arrive()
@@ -56,10 +62,61 @@ class Car(CellAgent):
         self.move()
     
 class Prey(Car):
-    """prey agent, right  now just follows roads like any other car"""
+    """prey agent"""
+    def __init__(self, model, cell):
+        #creates prey
+        super().__init__(model, cell)
+        #range 
+        self.vision = 2
+    
+    def distance_to_predator (self,coordinate):
+        closest = None
+        for agent in self.model.agents:
+            if isinstance(agent,Predator):
+                distance = manhattan(coordinate, agent.cell.coordinate)
+                if closest is None or distance <closest:
+                    closest = distance
+        return closest
+    
+    def flee(self):
+        self.path=[] 
+        best_distance =self.distance_to_predator(self.cell.coordinate)
+        if best_distance is None:
+            return
+        best_cell = None
+
+        for coordinate in self.model.graph.succesors(self.cell.coordinate):
+            next_cell = self.model.grid[coordinate]
+
+            blocked = False
+            for agent in next_cell.agents:
+                if isinstance(agent,Destination):
+                    blocked = True
+                elif isinstance (agent, Traffic_Light) and not agent.state:
+                    blocked = True
+
+            distance = self.distance_to_predator(coordinate)
+            if not blocked and distance > best_distance:
+                best_distance = distance
+                best_cell = next_cell
+        if best_cell is not None:
+            self.cell = best_cell
+
+    def step(self):
+        distance = self.distance_to_predator(self.cell.coordinta)
+        if distance is not None and distance <= self.vision:
+            #doble de velocidad
+            self.flee()
+            self.flee()
+        else:
+            self.move()
     def arrive(self):
         self.model.prey_created -=1
         super().arrive()
+    def be_eaten(self):
+        #prey gets eacten and a new oe appears in the corner
+        self.model.prey_created -= 1
+        self.remove()
 
 class Predator (Car):
     """predator"""
