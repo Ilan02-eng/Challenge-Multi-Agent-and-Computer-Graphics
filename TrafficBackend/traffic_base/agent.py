@@ -104,22 +104,14 @@ class Prey(Car):
             self.cell = best_cell
 
     def step(self):
-        distance = self.distance_to_predator(self.cell.coordinate)
-        if distance is not None and distance <= self.vision:
-            #x10 de velocidad
-            self.flee()
-            self.flee()
-            self.flee()
-            self.flee()
-            self.flee()
-            self.flee()
-            self.flee()
-            self.flee()
-            self.flee()
-            self.flee()
-            self.flee()
-        else:
-            self.move()
+        for _ in range(2):
+            if self not in self.model.agents:
+                return
+            distance = self.distance_to_predator(self.cell.coordinate)
+            if distance is not None and distance <= self.vision:
+                self.flee()
+            else:
+                self.move()
     def arrive(self):
         self.model.prey_created -=1
         self.model.prey_arrived +=1
@@ -135,11 +127,66 @@ class Prey(Car):
 class Predator (Car):
     """predator"""
     def hunt(self):
-        for agent in list(self.model.agents):
-            if isinstance(agent, Prey) and manhattan(self.cell.coordinate, agent.cell.coordinate)<=1:
-                agent.be_eaten()
+        nearby_prey = [
+            agent for agent in self.model.agents
+            if isinstance(agent, Prey)
+            and manhattan(self.cell.coordinate, agent.cell.coordinate) <= 1
+        ]
+        if nearby_prey:
+            nearby_prey[0].be_eaten()
+            return True
+        return False
+
+    def move(self):
+        for _ in range(3):
+            if self.hunt():
+                return
+
+            routes = []
+            for target in self.model.agents:
+                if not isinstance(target, Prey):
+                    continue
+
+                target_coordinate = target.cell.coordinate
+                goals = [target_coordinate] if target_coordinate in self.model.graph else [
+                    coordinate for coordinate in self.model.graph
+                    if manhattan(coordinate, target_coordinate) == 1
+                ]
+                for goal in goals:
+                    try:
+                        path = nx.astar_path(
+                            self.model.graph,
+                            self.cell.coordinate,
+                            goal,
+                            heuristic=manhattan,
+                        )
+                    except (nx.NetworkXNoPath, nx.NodeNotFound):
+                        continue
+                    if len(path) > 1:
+                        routes.append((len(path), path))
+
+            if not routes:
+                return
+
+            _, path = min(routes, key=lambda route: route[0])
+            next_cell = self.model.grid[path[1]]
+            prey_in_cell = next(
+                (agent for agent in next_cell.agents if isinstance(agent, Prey)),
+                None,
+            )
+            if prey_in_cell is not None:
+                prey_in_cell.be_eaten()
+                self.cell = next_cell
+                return
+
+            for agent in next_cell.agents:
+                if isinstance(agent, Traffic_Light) and not agent.state:
+                    return
+                if isinstance(agent, Car):
+                    return
+            self.cell = next_cell
+
     def step(self):
-        self.hunt()
         self.move()
 
     def arrive(self):

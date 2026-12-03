@@ -155,8 +155,6 @@ export async function getTrafficLights(scene: Scene, name: string): Promise<void
                     Right: [1, 0], Left: [-1, 0], Up: [0, 1], Down: [0, -1],
                 }[light.direction as 'Right' | 'Left' | 'Up' | 'Down'];
                 if (approach) {
-                    // Squid faces +Z in its model. Point it toward incoming
-                    // traffic along the adjacent road lane.
                     trafficLight.targetYaw = Math.atan2(approach[0], approach[1]);
                 }
             }
@@ -216,8 +214,8 @@ export async function update(
         // Check if the response was successful
         if (response.ok) {
             const result = await response.json();
-            stats.arrived = result.arrived;
-            stats.eaten = result.eaten;
+            stats.arrived = Number(result.arrived ?? 0);
+            stats.eaten = Number(result.eaten ?? 0);
             // Retrieve the updated agent positions
             await Promise.all([getAgents(scene, name), getTrafficLights(scene, name)]);
             // Log a message indicating that the agents have been updated

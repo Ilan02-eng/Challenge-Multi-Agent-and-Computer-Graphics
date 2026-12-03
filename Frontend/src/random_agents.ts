@@ -173,6 +173,8 @@ class APIConnectionScene extends Scene {
     sceneLights: Light3D[] = [];
     elapsed: number = 0;
     animationTime: number = 0;
+    isReinitializingAgents: boolean = false;
+    pendingUpdate: Promise<void> | undefined;
     terrain!: Object3DProgram;
     algaeField!: Object3DProgram;
     anemoneField!: Object3DProgram;
@@ -347,9 +349,14 @@ class APIConnectionScene extends Scene {
         gl.disable(gl.BLEND);
 
         // Update the scene after the elapsed duration
-        if (this.elapsed >= this.settings.updateDelay) {
+        if (this.isReinitializingAgents) {
             this.elapsed = 0;
-            await update(this, 'staticCube');
+        } else if (this.elapsed >= this.settings.updateDelay) {
+            this.elapsed = 0;
+            const updateTask = update(this, 'staticCube');
+            this.pendingUpdate = updateTask;
+            await updateTask;
+            if (this.pendingUpdate === updateTask) this.pendingUpdate = undefined;
         } else {
             this.elapsed += deltaTime;
         }
@@ -405,7 +412,18 @@ class APIConnectionScene extends Scene {
 
         const simFolder = gui.addFolder('Simulation:')
 
-        simFolder.add(this.settings,'numAgents', 1, 40,1).name('#Agents:').onFinishChange((value: number)=> initAgentsModel(value));
+        simFolder.add(this.settings,'numAgents', 1, 40,1).name('#Agents:').onFinishChange(async (value: number) => {
+            this.isReinitializingAgents = true;
+            this.elapsed = 0;
+            try {
+                await this.pendingUpdate;
+                await initAgentsModel(value);
+                await getAgents(this, 'staticCube');
+            } finally {
+                this.elapsed = 0;
+                this.isReinitializingAgents = false;
+            }
+        });
 
         simFolder.add(stats, 'arrived').name('Arrived Prey:').listen().disable();
 

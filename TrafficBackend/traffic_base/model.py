@@ -163,6 +163,12 @@ class CityModel(Model):
     def step(self):
         if self.steps % self.spawn_interval == 0:
             self.spawn_prey()
-        self.agents.shuffle_do("step")
+        self.agents.select(lambda agent: isinstance(agent, Traffic_Light)).shuffle_do("step")
+        self.agents.select(lambda agent: isinstance(agent, Predator)).shuffle_do("step")
+        self.agents.select(lambda agent: isinstance(agent, Prey)).shuffle_do("step")
+        self.agents.select(
+            lambda agent: isinstance(agent, Car)
+            and not isinstance(agent, (Predator, Prey))
+        ).shuffle_do("step")
         """Advance the model by one step."""
 
