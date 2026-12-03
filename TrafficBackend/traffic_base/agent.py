@@ -24,35 +24,34 @@ class Car(CellAgent):
         self.destination =self.model.choose_destination()
         self.calculate_path()
 
-        def calculate_path(self):
-            try:
-                nodes =nx.astar_path(self.model.graph,self.cell.coordinate, self.destination.coordinate, heuristic=manhattan,)
-                self.path = nodes[1:]
-            except (nx.NetworkXNoPath, nx.NodeNotFound):
-                self.destination = None
-                self.path = []
+    def calculate_path(self):
+        try:
+            nodes =nx.astar_path(self.model.graph,self.cell.coordinate, self.destination.coordinate, heuristic=manhattan,)
+            self.path = nodes[1:]
+        except (nx.NetworkXNoPath, nx.NodeNotFound):
+            self.destination = None
+            self.path = []
 
-        def move(self):
-            if len(self.path)== 0:
-                if self.destination is None:
-                    self.plan()
-                else:
-                    self-calculate_path()
-                if len(self.path) == 0:
-                    return
+    def move(self):
+        if len(self.path)== 0:
+            if self.destination is None:
+                self.plan()
+            else:
+                self.calculate_path()
+            if len(self.path) == 0:
+                return
             
-            next_cell =self.model.grid[self.path[0]]
+        next_cell =self.model.grid[self.path[0]]
 
-            for agent in next_cell.agents:
-                if isinstance(agent,Traffic_Light) and not agent.state:
-                    return
-            self.cell = next_cell
-            self.path.pop(0)
+        for agent in next_cell.agents:
+            if isinstance(agent,Traffic_Light) and not agent.state:
+                return
+            if isinstance(agent,Car):
+                return
+        self.cell = next_cell
+        self.path.pop(0)
 
-            if len(self.path)==0:
-                self.arrive()
-
-        if len(self.path) == 0:
+        if len(self.path)==0:
             self.arrive()
 
     def arrive(self):
@@ -67,7 +66,7 @@ class Prey(Car):
         #creates prey
         super().__init__(model, cell)
         #range 
-        self.vision = 2
+        self.vision = 4
     
     def distance_to_predator (self,coordinate):
         closest = None
@@ -85,7 +84,7 @@ class Prey(Car):
             return
         best_cell = None
 
-        for coordinate in self.model.graph.succesors(self.cell.coordinate):
+        for coordinate in self.model.graph.successors(self.cell.coordinate):
             next_cell = self.model.grid[coordinate]
 
             blocked = False
@@ -93,6 +92,8 @@ class Prey(Car):
                 if isinstance(agent,Destination):
                     blocked = True
                 elif isinstance (agent, Traffic_Light) and not agent.state:
+                    blocked = True
+                elif isinstance(agent,Car):
                     blocked = True
 
             distance = self.distance_to_predator(coordinate)
@@ -103,9 +104,18 @@ class Prey(Car):
             self.cell = best_cell
 
     def step(self):
-        distance = self.distance_to_predator(self.cell.coordinta)
+        distance = self.distance_to_predator(self.cell.coordinate)
         if distance is not None and distance <= self.vision:
-            #doble de velocidad
+            #x10 de velocidad
+            self.flee()
+            self.flee()
+            self.flee()
+            self.flee()
+            self.flee()
+            self.flee()
+            self.flee()
+            self.flee()
+            self.flee()
             self.flee()
             self.flee()
         else:
@@ -120,6 +130,14 @@ class Prey(Car):
 
 class Predator (Car):
     """predator"""
+    def hunt(self):
+        for agent in list(self.model.agents):
+            if isinstance(agent, Prey) and manhattan(self.cell.coordinate, agent.cell.coordinate)<=1:
+                agent.be_eaten()
+    def step(self):
+        self.hunt()
+        self.move()
+
     def arrive(self):
         super().arrive()
         #a new predato appears randomly when the first one arrives
