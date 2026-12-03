@@ -101,6 +101,8 @@ export async function getAgents(
                     agents.splice(i,1);
                 }
             }
+            const coords = result.positions.map((a:any)=>a.x+","+a.z);
+            console.log(coords.length - new Set(coords).size);
         }
         
 

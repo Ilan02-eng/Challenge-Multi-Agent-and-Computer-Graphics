@@ -40,6 +40,8 @@ class Car(CellAgent):
         for agent in next_cell.agents:
             if isinstance(agent,Traffic_Light) and not agent.state:
                 return
+            if isinstance(agent,Car):
+                return
 
         self.cell = next_cell
         self.path.pop(0)
