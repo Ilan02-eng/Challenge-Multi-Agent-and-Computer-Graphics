@@ -37,6 +37,8 @@ export interface ObjArrays {
     a_position: AttributeArray;
     a_color: AttributeArray;
     a_normal: AttributeArray;
+    a_specular: AttributeArray;
+    a_shininess: AttributeArray;
     a_texCoord: AttributeArray;
 }
 
@@ -79,6 +81,10 @@ export class ObjLoader {
         });
         if (face.length < 3 || face.some((vertex) => vertex.position === undefined)) return;
 
+        const diffuse = this.materialInUse?.Kd?.slice(0, 3) ?? [0.4, 0.4, 0.4];
+        const specular = this.materialInUse?.Ks?.slice(0, 3) ?? [0.16, 0.16, 0.16];
+        const shininess = Math.min(256, Math.max(1, this.materialInUse?.Ns ?? 32));
+
         // Triangulate polygons while preserving OBJ's separate position/UV/normal indices.
         for (let index = 1; index < face.length - 1; index++) {
             const triangle = [face[0], face[index], face[index + 1]];
@@ -103,10 +109,9 @@ export class ObjLoader {
                 arrays.a_texCoord.data.push(...(vertex.texture === undefined
                     ? [0, 0]
                     : obj.textures[vertex.texture]));
-                arrays.a_color.data.push(
-                    ...(this.materialInUse?.Kd?.slice(0, 3) ?? [0.4, 0.4, 0.4]),
-                    this.materialInUse?.opacity ?? 1,
-                );
+                arrays.a_color.data.push(...diffuse, this.materialInUse?.opacity ?? 1);
+                arrays.a_specular.data.push(...specular);
+                arrays.a_shininess.data.push(shininess);
                 const materialName = this.materialInUseName.toLowerCase();
                 arrays.a_signal.data.push(materialName === 'signal' ? 1 : materialName === 'signal_body' ? 0.62 : 0);
             }
@@ -119,6 +124,8 @@ export class ObjLoader {
             a_position: { numComponents: 3, data: [] },
             a_color: { numComponents: 4, data: [] },
             a_normal: { numComponents: 3, data: [] },
+            a_specular: { numComponents: 3, data: [] },
+            a_shininess: { numComponents: 1, data: [] },
             a_texCoord: { numComponents: 2, data: [] },
             a_signal: { numComponents: 1, data: [] },
         };

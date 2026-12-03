@@ -46,6 +46,8 @@ function emptyMeshArrays(): ObjArrays {
         a_position: { numComponents: 3, data: [] },
         a_color: { numComponents: 4, data: [] },
         a_normal: { numComponents: 3, data: [] },
+        a_specular: { numComponents: 3, data: [] },
+        a_shininess: { numComponents: 1, data: [] },
         a_texCoord: { numComponents: 2, data: [] },
         a_signal: { numComponents: 1, data: [] },
     };
@@ -79,6 +81,8 @@ function buildSeafloor(mapText: string): ObjArrays {
                     arrays.a_position.data.push(...corners[cornerIndex]);
                     arrays.a_color.data.push(...color, 1);
                     arrays.a_normal.data.push(0, 1, 0);
+                    arrays.a_specular.data.push(0.08, 0.08, 0.08);
+                    arrays.a_shininess.data.push(12);
                     arrays.a_texCoord.data.push(0, 0);
                     arrays.a_signal.data.push(0);
                 }
@@ -133,6 +137,12 @@ function buildMapModelField(source: ObjArrays, mapText: string, targetCell: stri
                         source.a_color.data[colorOffset], source.a_color.data[colorOffset + 1],
                         source.a_color.data[colorOffset + 2], source.a_color.data[colorOffset + 3],
                     );
+                const materialOffset = index * 3;
+                field.a_specular.data.push(
+                    source.a_specular.data[materialOffset], source.a_specular.data[materialOffset + 1],
+                    source.a_specular.data[materialOffset + 2],
+                );
+                field.a_shininess.data.push(source.a_shininess.data[index]);
                     const uvOffset = index * 2;
                     field.a_texCoord.data.push(source.a_texCoord.data[uvOffset], source.a_texCoord.data[uvOffset + 1]);
                     field.a_signal.data.push(0);
@@ -196,7 +206,7 @@ class APIConnectionScene extends Scene {
             [14, 22, 14],
             [0.6, 0.6, 0.6, 1],
             [1.0, 1.0, 1.0, 1],
-            [0, 0, 0, 1],
+            [1.18, 1.18, 1.22, 1],
         ));
 
         // Previous shared cube for dynamic agents, preserved as a reference:
@@ -207,6 +217,8 @@ class APIConnectionScene extends Scene {
         const staticCubeArrays = cubeFaceColors(0.5);
         Object.assign(staticCubeArrays, {
             a_signal: { numComponents: 1, data: Array(24).fill(0) },
+            a_specular: { numComponents: 3, data: Array(72).fill(0.16) },
+            a_shininess: { numComponents: 1, data: Array(24).fill(28) },
         });
         this.addObject('staticCube', 'phong', staticCubeArrays, [0.72, 0.75, 0.78, 1]);
 
@@ -305,6 +317,7 @@ class APIConnectionScene extends Scene {
             u_cameraWorldPosition: this.camera.posArray,
             u_ambientLight: this.sceneLights[0].ambient,
             u_diffuseLight: this.sceneLights[0].diffuse,
+            u_specularLight: this.sceneLights[0].specular,
         }
         // Set the global uniforms for all the programs used
         for (const [_name, program] of this.programs) {
