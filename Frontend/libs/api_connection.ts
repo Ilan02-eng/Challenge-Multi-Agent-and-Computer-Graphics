@@ -96,6 +96,11 @@ export async function getAgents(
 
                 }
             }
+            for (let i =agents.length -1; i>=0; i--){
+                if(!result.positions.some((agent:any)=>agent.id ==agents[i].id)){
+                    agents.splice(i,1);
+                }
+            }
         }
         
 
