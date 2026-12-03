@@ -38,7 +38,7 @@ import algaeObj from '../assets/3D_Models/algae.obj?raw';
 import algaeMtl from '../assets/3D_Models/algae.mtl?raw';
 import anemoneObj from '../assets/3D_Models/anemone.obj?raw';
 import anemoneMtl from '../assets/3D_Models/anemone.mtl?raw';
-import mapLayout from '../../TrafficBackend/city_files/2025_base.txt?raw';
+import mapLayout from '../../TrafficBackend/city_files/2026_base.txt?raw';
 
 import type { ObjArrays } from '../libs/obj_loader.ts';
 
