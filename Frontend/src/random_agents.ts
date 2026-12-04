@@ -23,7 +23,7 @@ import { ObjLoader } from '../libs/obj_loader.ts';
 
 // Functions and arrays for the communication with the API
 import { agents, trafficLights, initAgentsModel,
-         update, getAgents, getTrafficLights,stats,simSettings,sendSettings} from '../libs/api_connection.js';
+         update, getAgents, getTrafficLights, submitContestAttempt, stats,simSettings,sendSettings} from '../libs/api_connection.js';
 
 // Define the shader code, using GLSL 3.00
 import vsPhongGLSL from '../assets/shaders/vs_phong.glsl?raw';
@@ -41,6 +41,13 @@ import anemoneMtl from '../assets/3D_Models/anemone.mtl?raw';
 import mapLayout from '../../TrafficBackend/city_files/2026_base.txt?raw';
 
 import type { ObjArrays } from '../libs/obj_loader.ts';
+
+const contestSubmission = {
+    year: 2026,
+    classroom: 321,
+    name: 'Equipo 7',
+    status: 'Not submitted',
+};
 
 function emptyMeshArrays(): ObjArrays {
     return {
@@ -437,6 +444,25 @@ class APIConnectionScene extends Scene {
         simFolder.add(stats, 'arrived').name ('Arrived Prey:').listen().disable();
 
         simFolder.add(stats, 'eaten').name('Eaten Prey'). listen().disable();
+
+        const contestFolder = gui.addFolder('Contest:');
+        contestFolder.add(contestSubmission, 'year', 2000, 2100, 1).name('Year');
+        contestFolder.add(contestSubmission, 'classroom').name('Classroom');
+        contestFolder.add(contestSubmission, 'name').name('Team');
+        contestFolder.add(contestSubmission, 'status').name('Submission:').listen().disable();
+        contestFolder.add({submit: async () => {
+            contestSubmission.status = 'Submitting...';
+            try {
+                const result = await submitContestAttempt({
+                    year: contestSubmission.year,
+                    classroom: Number(contestSubmission.classroom),
+                    name: contestSubmission.name,
+                });
+                contestSubmission.status = `Sent (HTTP ${result.status_code})`;
+            } catch (error) {
+                contestSubmission.status = `Failed: ${error instanceof Error ? error.message : String(error)}`;
+            }
+        }}, 'submit').name('Validate attempt');
     }
 }
 

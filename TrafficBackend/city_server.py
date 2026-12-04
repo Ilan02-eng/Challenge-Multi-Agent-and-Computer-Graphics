@@ -3,6 +3,7 @@
 # Octavio Navarro. 2024
 
 import os
+import requests
 from flask import Flask, request, jsonify
 from flask_cors import CORS, cross_origin
 from traffic_base.agent import *
@@ -14,6 +15,9 @@ width = 28
 height = 28
 cityModel = None
 currentStep = 0
+CONTEST_API_URL = os.environ.get(
+    "CONTEST_API_URL", "http://localhost:5000/api/validate_attempt"
+)
 
 # This application will be used to interact with WebGL
 app = Flask("Traffic example")
@@ -198,6 +202,51 @@ def updateModel():
         except Exception as e:
             print(e)
             return jsonify({"message": "Error during step."}), 500
+
+
+@app.route("/validateAttempt", methods=["POST"])
+@cross_origin()
+def validateAttempt():
+    global cityModel
+
+    if cityModel is None:
+        return jsonify({"message": "Initialize the simulation before submitting."}), 409
+
+    details = request.get_json(silent=True) or {}
+    try:
+        year = int(details["year"])
+        classroom = int(details["classroom"])
+        name = str(details["name"]).strip()
+        if not name:
+            raise ValueError("Team name cannot be empty.")
+    except (KeyError, TypeError, ValueError) as error:
+        return jsonify({"message": f"Invalid contest details: {error}"}), 400
+
+    payload = {
+        "year": year,
+        "classroom": classroom,
+        "name": name,
+        "current_cars": cityModel.prey_created,
+        "total_arrived": cityModel.prey_arrived,
+        "total_spawned": cityModel.prey_created + cityModel.prey_arrived + cityModel.prey_eaten,
+    }
+
+    try:
+        response = requests.post(CONTEST_API_URL, json=payload, timeout=10)
+    except requests.RequestException as error:
+        return jsonify({"message": f"Could not reach contest API: {error}", "payload": payload}), 502
+
+    try:
+        contest_response = response.json()
+    except ValueError:
+        contest_response = {"message": response.text}
+
+    return jsonify({
+        "submitted": response.ok,
+        "status_code": response.status_code,
+        "payload": payload,
+        "response": contest_response,
+    }), response.status_code
 
 
 if __name__ == "__main__":

@@ -21,6 +21,12 @@ export const trafficLights: Object3DProgram[] = [];
 export const stats = {arrived: 0, eaten: 0, active: 0};
 export const simSettings = {unlimited: false, predator: true};
 
+export interface ContestAttemptDetails {
+    year: number;
+    classroom: number;
+    name: string;
+}
+
 const staticAgentColor = [0.72, 0.75, 0.78, 1] as const;
 
 // Define the data object to send to the server
@@ -149,6 +155,19 @@ export async function getAgents(
         // Log any errors that occur during the request
         console.log(error);
     }
+}
+
+export async function submitContestAttempt(details: ContestAttemptDetails) {
+    const response = await fetch(agent_server_uri + 'validateAttempt', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(details),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+        throw new Error(result.message ?? JSON.stringify(result.response ?? result));
+    }
+    return result;
 }
 
 export async function getTrafficLights(scene: Scene, name: string): Promise<void> {
