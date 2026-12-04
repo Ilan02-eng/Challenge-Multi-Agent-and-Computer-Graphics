@@ -1,9 +1,6 @@
 /*
  * Library file with classes used for 3D vectors, matrices and transformations.
  * Adapted from the JavaScript version
- *
- * Gilberto Echeverria
- * 2026-07-16
  */
 
 // Constants to simplify references to the X, Y and Z axis

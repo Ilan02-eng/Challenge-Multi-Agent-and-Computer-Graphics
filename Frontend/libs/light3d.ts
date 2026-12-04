@@ -1,8 +1,5 @@
 /*
  * Class to store the configuration of a light source in a 3D scene
- *
- * Gilberto Echeverria
- * 2026-07-27
  */
 
 

@@ -1,8 +1,6 @@
 /*
  * Functions to connect to an external API to get the coordinates of agents
  *
- * Gilberto Echeverria
- * 2026-09-04
  */
 
 
@@ -20,12 +18,6 @@ export const obstacles: Object3DProgram[] = [];
 export const trafficLights: Object3DProgram[] = [];
 export const stats = {arrived: 0, eaten: 0, active: 0};
 export const simSettings = {unlimited: false, predator: true};
-
-export interface ContestAttemptDetails {
-    year: number;
-    classroom: number;
-    name: string;
-}
 
 const staticAgentColor = [0.72, 0.75, 0.78, 1] as const;
 

@@ -4,8 +4,6 @@
  * the Canvas.
  * Every program will import this class.
  *
- * Gilberto Echeverria
- * 2026-07-16
  */
 
 import * as twgl from 'twgl-base.js';

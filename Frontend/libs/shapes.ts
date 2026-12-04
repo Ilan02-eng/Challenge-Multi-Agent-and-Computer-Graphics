@@ -1,9 +1,6 @@
 /*
 Function to create the vertex and color information for simple shapes
 These can be used in multiple examples.
-
-Gilberto Echeverria
-2024-09-15
 */
 
 import * as twgl from 'twgl-base.js';
