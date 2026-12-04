@@ -76,6 +76,7 @@ AI was used for:
 - LIL-GUI editing.
 - Optimizing the simulation's animations.
 - Implementation and use of libraries.
+- Lightning implementations.
 
 Example prompts:
 - `<Generate a realistic 3D model of a shark, clownfish, algae and an anemone. Provide each model only as .obj and .mtl files.>`
@@ -87,3 +88,5 @@ Example prompts:
 - `<How may I add a label to a lil-gui field without renaming the property?>`
 - `<How can I add a checkbox in a lil-gui interface?>`
 - `<How can I make the animation of an agent turning a corner more smoothly?>`
+- `<How can I add the specular light without making the enviroment so dark?>`
+- `<Can you help me debug and find any errors in this function?>`
