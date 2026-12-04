@@ -1,11 +1,11 @@
-/*
- * Drawing multiple objects to represent the agents from the Python server
- * Using the custom Object3D class.
- *
- * The scene uses low-poly sea-life models for moving agents and grey cubes for
- * static obstacles.
 
- */
+
+
+
+
+
+
+
 
 
 'use strict';
@@ -21,11 +21,11 @@ import { cubeFaceColors } from '../libs/shapes.ts';
 import { ObjLoader } from '../libs/obj_loader.ts';
 
 
-// Functions and arrays for the communication with the API
+
 import { agents, trafficLights, initAgentsModel,
          update, getAgents, getTrafficLights,stats,simSettings,sendSettings} from '../libs/api_connection.js';
 
-// Define the shader code, using GLSL 3.00
+
 import vsPhongGLSL from '../assets/shaders/vs_phong.glsl?raw';
 import fsPhongGLSL from '../assets/shaders/fs_phong.glsl?raw';
 import fishObj from '../assets/3D_Models/fish.obj?raw';
@@ -57,8 +57,8 @@ function emptyMeshArrays(): ObjArrays {
 function buildSeafloor(mapText: string): ObjArrays {
     const rows = mapText.split(/\r?\n/).filter((row) => row.length > 0);
     const arrays = emptyMeshArrays();
-    // Edge-to-edge cells let connected street symbols read as one path instead
-    // of a set of separated sand squares.
+
+
     const tileSize = 0.5;
     const floorY = 0.42;
 
@@ -67,10 +67,10 @@ function buildSeafloor(mapText: string): ObjArrays {
             const z = rows.length - rowIndex - 1;
             const isRoad = '<>^vSs'.includes(cell);
             const base = isRoad
-                ? [0.78, 0.64, 0.43] // continuous warm sand road surface
+                ? [0.78, 0.64, 0.43]
                 : cell === '#'
-                    ? [0.34, 0.43, 0.35] // darker reef bed beneath kelp
-                    : [0.43, 0.48, 0.39]; // sheltered seabed around the reef
+                    ? [0.34, 0.43, 0.35]
+                    : [0.43, 0.48, 0.39];
             const variation = isRoad ? 0 : ((x * 7 + rowIndex * 11) % 5) * 0.012;
             const color = base.map((component) => Math.min(1, component + variation));
             const x0 = x - tileSize, x1 = x + tileSize;
@@ -93,7 +93,7 @@ function buildSeafloor(mapText: string): ObjArrays {
     return arrays;
 }
 
-/** Merge every matching map model into one draw-ready static mesh. */
+
 function buildMapModelField(source: ObjArrays, mapText: string, targetCell: string): ObjArrays {
     const rows = mapText.split(/\r?\n/).filter((row) => row.length > 0);
     const field = emptyMeshArrays();
@@ -156,9 +156,9 @@ function buildMapModelField(source: ObjArrays, mapText: string, targetCell: stri
 
 class APIConnectionScene extends Scene {
 
-    // Variable for the scene settings
+
     settings = {
-        // Speed in degrees
+
         rotationSpeed: {
             x: 10,
             y: 10,
@@ -168,11 +168,9 @@ class APIConnectionScene extends Scene {
         numAgents: 20,
     };
 
-    // Duration of the animation in milliseconds
     camera: Camera3D;
     sceneLights: Light3D[] = [];
     elapsed: number = 0;
-    animationTime: number = 0;
     isReinitializingAgents: boolean = false;
     pendingUpdate: Promise<void> | undefined;
     terrain!: Object3DProgram;
@@ -184,27 +182,27 @@ class APIConnectionScene extends Scene {
             phong: {vs: vsPhongGLSL, fs: fsPhongGLSL},
         });
 
-        // Frame the full map: its cells use positive map coordinates, so a
-        // camera aimed at the world origin only shows an empty corner.
+
+
         const mapRows = mapLayout.split(/\r?\n/).filter((row) => row.length > 0);
         const mapWidth = Math.max(...mapRows.map((row) => row.length));
         const mapCenterX = mapWidth / 2;
         const mapCenterZ = mapRows.length / 2;
         const mapViewDistance = Math.hypot(mapWidth, mapRows.length) * 0.82;
 
-        // Configure the camera for the entire map.
+
         this.camera = new Camera3D(
-            0,              // ID
+            0,
             mapViewDistance,
-            4,              // Azimut
-            0.8,            // Elevation
+            4,
+            0.8,
             [mapCenterX, 0, mapCenterZ + 10],
             [mapCenterX, 0, mapCenterZ]);
-        // Make the camera respond to keyboard events
+
         this.camera.setupControls(gl.canvas as HTMLCanvasElement);
 
-        // Fixed scene light. Ambient and diffuse Phong terms keep the models
-        // visible without adding light controls or a light marker to the GUI.
+
+
         this.sceneLights.push(new Light3D(
             0,
             [14, 22, 14],
@@ -213,11 +211,11 @@ class APIConnectionScene extends Scene {
             [1.18, 1.18, 1.22, 1],
         ));
 
-        // Previous shared cube for dynamic agents, preserved as a reference:
-        // this.object = this.addObject('cube', 'phong', cubeFaceColors(0.5), randomColor());
 
-        // Keep a grey cube only for static obstacles. Supply a zero signal
-        // attribute so its material can never inherit the squid's light tint.
+
+
+
+
         const staticCubeArrays = cubeFaceColors(0.5);
         Object.assign(staticCubeArrays, {
             a_signal: { numComponents: 1, data: Array(24).fill(0) },
@@ -240,8 +238,8 @@ class APIConnectionScene extends Scene {
         const lightsModel = this.addObject('lights', 'phong', models.get('lights')!, [1, 1, 1, 1]);
         lightsModel.transforms.s = { x: 0.22, y: 0.22, z: 0.22 };
 
-        // Read the map directly: roads get sand, '#' cells get kelp, and each
-        // 'D' cells get a small cluster of detailed 3D anemones.
+
+
         this.terrain = this.addObject('terrain', 'phong', buildSeafloor(mapLayout), [1, 1, 1, 1]);
         this.algaeField = this.addObject(
             'algaeField', 'phong', buildMapModelField(models.get('algae')!, mapLayout, '#'), [1, 1, 1, 1],
@@ -252,23 +250,20 @@ class APIConnectionScene extends Scene {
     }
 
     prepareObject(object: Object3DProgram, viewProjectionMatrix: Mat4): void {
-        // Get the WebGL context and program info
 
-        // Prepare the vector for translation and scale
+
+
         const v3_tra: Vec3 = object.posArray;
         const v3_sca: Vec3 = object.scaArray;
 
-        // Create the individual transform matrices
+
         const scaMat: Mat4 = M4.scale(v3_sca);
         const rotXMat: Mat4 = M4.rotationX(object.transforms.rr.x);
-        const swimSway = object.geometryName === 'fish' || object.geometryName === 'shark'
-            ? Math.sin(this.animationTime * 0.003 + object.swimPhase) * 0.055
-            : 0;
-        const rotYMat: Mat4 = M4.rotationY(object.transforms.rr.y + swimSway);
+        const rotYMat: Mat4 = M4.rotationY(object.transforms.rr.y);
         const rotZMat: Mat4 = M4.rotationZ(object.transforms.rr.z);
         const traMat: Mat4 = M4.translation(v3_tra);
 
-        // Create the composite matrix with all transformations
+
         let transforms: Mat4 = M4.identity();
         transforms = M4.multiply(scaMat, transforms);
         transforms = M4.multiply(rotXMat, transforms);
@@ -276,11 +271,11 @@ class APIConnectionScene extends Scene {
         transforms = M4.multiply(rotZMat, transforms);
         transforms = M4.multiply(traMat, transforms);
 
-        // Apply the projection to the final matrix for the
-        // World-View-Projection
+
+
         const wvpMat: Mat4 = M4.multiply(viewProjectionMatrix, transforms);
 
-        // The matrix to be used for normal transformations
+
         const normalMat = M4.transpose(M4.inverse(transforms));
 
         let uniforms = {
@@ -291,31 +286,28 @@ class APIConnectionScene extends Scene {
             u_useMaterialColor: object.geometryName !== 'staticCube',
             u_signalColor: object.geometryName === 'lights' ? object.color : [1, 1, 1, 1],
             u_isBubble: object.geometryName === 'lights',
-            u_swim: object.geometryName === 'fish' || object.geometryName === 'shark',
-            u_time: this.animationTime,
-            u_swimPhase: object.swimPhase,
         }
 
         this.drawObject(object.geometryName, uniforms);
     }
 
-    // Function to do the actual display of the scene
+
     async render(deltaTime: number): Promise<number> {
         const { gl } = this;
 
-        // Clear the canvas
-        // Leave untouched pixels transparent so the ocean artwork on the
-        // canvas shows behind the map and the animated models.
+
+
+
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-        // Tell webgl to cull faces
+
         gl.enable(gl.CULL_FACE);
         gl.enable(gl.DEPTH_TEST);
         gl.disable(gl.BLEND);
         gl.depthMask(true);
 
-        // Scene uniforms
+
         const globalUniforms = {
             u_lightWorldPosition: this.sceneLights[0].posArray,
             u_cameraWorldPosition: this.camera.posArray,
@@ -323,14 +315,13 @@ class APIConnectionScene extends Scene {
             u_diffuseLight: this.sceneLights[0].diffuse,
             u_specularLight: this.sceneLights[0].specular,
         }
-        // Set the global uniforms for all the programs used
+
         for (const [_name, program] of this.programs) {
             gl.useProgram(program.program);
             twgl.setUniforms(program, globalUniforms);
         }
 
-        // Check for camera keys and update the camera position
-        this.animationTime += deltaTime;
+
         this.camera.checkKeys(deltaTime);
         const viewProjectionMatrix = this.camera.setupViewProjection(gl);
 
@@ -339,8 +330,8 @@ class APIConnectionScene extends Scene {
         this.prepareObject(this.anemoneField, viewProjectionMatrix);
         this.renderAgents(viewProjectionMatrix, deltaTime);
 
-        // Bubbles are translucent; keep depth testing but avoid writing their
-        // surfaces into the depth buffer so the map remains visible through them.
+
+
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.depthMask(false);
@@ -348,12 +339,14 @@ class APIConnectionScene extends Scene {
         gl.depthMask(true);
         gl.disable(gl.BLEND);
 
-        // Update the scene after the elapsed duration
+
         if (this.isReinitializingAgents) {
+            this.elapsed = 0;
+        } else if (this.pendingUpdate) {
             this.elapsed = 0;
         } else if (this.elapsed >= this.settings.updateDelay) {
             this.elapsed = 0;
-            const updateTask = update(this, 'staticCube');
+            const updateTask = update(this, 'staticCube', this.settings.updateDelay);
             this.pendingUpdate = updateTask;
             await updateTask;
             if (this.pendingUpdate === updateTask) this.pendingUpdate = undefined;
@@ -369,23 +362,29 @@ class APIConnectionScene extends Scene {
         deltaTime: number
     ): void {
         for (const object of agents) {
-            object.motionElapsed = Math.min(object.motionDuration, object.motionElapsed + deltaTime);
-            // The backend advances one road cell per update; constant-speed
-            // interpolation between snapshots prevents a stop-start glide.
-            const blend = object.motionDuration > 0
-                ? object.motionElapsed / object.motionDuration
-                : 1;
-            object.setPosition(
-                object.motionFrom[0] + (object.motionTo[0] - object.motionFrom[0]) * blend,
-                object.motionFrom[1] + (object.motionTo[1] - object.motionFrom[1]) * blend,
-                object.motionFrom[2] + (object.motionTo[2] - object.motionFrom[2]) * blend,
-            );
-            const yawDifference = Math.atan2(
-                Math.sin(object.targetYaw - object.transforms.rr.y),
-                Math.cos(object.targetYaw - object.transforms.rr.y),
-            );
-            const turnBlend = 1 - Math.exp(-deltaTime * 0.008);
-            object.transforms.rr.y += yawDifference * turnBlend;
+            let frameTime = deltaTime;
+            while (object.motionQueue.length > 0 && frameTime > 0) {
+                const segment = object.motionQueue[0];
+                const stepTime = Math.min(frameTime, segment.duration - object.motionSegmentElapsed);
+                object.motionSegmentElapsed += stepTime;
+                frameTime -= stepTime;
+                const progress = Math.min(object.motionSegmentElapsed / segment.duration, 1);
+                const smooth = progress * progress * (3 - 2 * progress);
+                const yawDifference = Math.atan2(
+                    Math.sin(segment.targetYaw - segment.fromYaw),
+                    Math.cos(segment.targetYaw - segment.fromYaw),
+                );
+                object.setPosition(
+                    segment.from[0] + (segment.position[0] - segment.from[0]) * progress,
+                    segment.from[1] + (segment.position[1] - segment.from[1]) * progress,
+                    segment.from[2] + (segment.position[2] - segment.from[2]) * progress,
+                );
+                object.transforms.rr.y = segment.fromYaw + yawDifference * smooth;
+                if (progress === 1) {
+                    object.motionQueue.shift();
+                    object.motionSegmentElapsed = 0;
+                }
+            }
             this.prepareObject(object, viewProjectionMatrix);
         }
 
@@ -402,7 +401,7 @@ class APIConnectionScene extends Scene {
         }
     }
 
-    // Setup UI controls to transform the object
+
     setupUI() {
         const gui = new GUI();
 
@@ -441,9 +440,9 @@ class APIConnectionScene extends Scene {
 }
 }
 
-/*
- * Main function to initialize the WebGL context, create the scene, and set up the UI.
- */
+
+
+
 async function main(): Promise<number> {
     const canvas = document.querySelector('canvas');
     if (!canvas) {
@@ -457,10 +456,10 @@ async function main(): Promise<number> {
 
     const scene = new APIConnectionScene(gl);
 
-    // Initialize the agents model
+
     await initAgentsModel();
 
-    // Get the agents and obstacles
+
     await getAgents(scene, 'staticCube');
     await getTrafficLights(scene, 'staticCube');
 

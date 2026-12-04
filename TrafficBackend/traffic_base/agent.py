@@ -19,6 +19,7 @@ class Car(CellAgent):
         self.cell = cell
         self.destination =None
         self.path =[]
+        self.movement_path = [cell.coordinate]
 
     def plan(self):
         self.destination =self.model.choose_destination()
@@ -40,7 +41,7 @@ class Car(CellAgent):
                 self.calculate_path()
             if len(self.path) == 0:
                 return
-            
+
         next_cell =self.model.grid[self.path[0]]
 
         for agent in next_cell.agents:
@@ -49,6 +50,7 @@ class Car(CellAgent):
             if isinstance(agent,Car):
                 return
         self.cell = next_cell
+        self.movement_path.append(next_cell.coordinate)
         self.path.pop(0)
 
         if len(self.path)==0:
@@ -59,15 +61,15 @@ class Car(CellAgent):
 
     def step(self):
         self.move()
-    
+
 class Prey(Car):
     """prey agent"""
     def __init__(self, model, cell):
-        #creates prey
+
         super().__init__(model, cell)
-        #range 
+
         self.vision = 7
-    
+
     def distance_to_predator (self,coordinate):
         closest = None
         for agent in self.model.agents:
@@ -76,9 +78,9 @@ class Prey(Car):
                 if closest is None or distance <closest:
                     closest = distance
         return closest
-    
+
     def flee(self):
-        self.path=[] 
+        self.path=[]
         best_distance =self.distance_to_predator(self.cell.coordinate)
         if best_distance is None:
             return
@@ -102,6 +104,7 @@ class Prey(Car):
                 best_cell = next_cell
         if best_cell is not None:
             self.cell = best_cell
+            self.movement_path.append(best_cell.coordinate)
 
     def step(self):
         for _ in range(2):
@@ -117,7 +120,7 @@ class Prey(Car):
         self.model.prey_arrived +=1
         super().arrive()
     def be_eaten(self):
-        #prey gets eacten and a new oe appears in the corner
+
         self.model.prey_created -= 1
         self.model.prey_eaten += 1
         self.remove()
@@ -177,6 +180,7 @@ class Predator (Car):
             if prey_in_cell is not None:
                 prey_in_cell.be_eaten()
                 self.cell = next_cell
+                self.movement_path.append(next_cell.coordinate)
                 return
 
             for agent in next_cell.agents:
@@ -185,16 +189,17 @@ class Predator (Car):
                 if isinstance(agent, Car):
                     return
             self.cell = next_cell
+            self.movement_path.append(next_cell.coordinate)
 
     def step(self):
         self.move()
 
     def arrive(self):
         super().arrive()
-        #a new predato appears randomly when the first one arrives
+
         self.model.spawn_predator()
 
-#NO TOCAR:
+
 class Traffic_Light(FixedAgent):
     """
     Traffic light. Where the traffic lights are in the grid.
@@ -206,7 +211,7 @@ class Traffic_Light(FixedAgent):
             model: Model reference for the agent
             cell: The initial position of the agent
             state: Whether the traffic light is green or red
-            timeToChange: After how many step should the traffic light change color 
+            timeToChange: After how many step should the traffic light change color
         """
         super().__init__(model)
         self.cell = cell
@@ -214,7 +219,7 @@ class Traffic_Light(FixedAgent):
         self.timeToChange = timeToChange
 
     def step(self):
-        """ 
+        """
         To change the state (green or red) of the traffic light in case you consider the time to change of each traffic light.
         """
         if self.model.steps % self.timeToChange == 0:
@@ -241,7 +246,7 @@ class Obstacle(FixedAgent):
     def __init__(self, model, cell):
         """
         Creates a new obstacle.
-        
+
         Args:
             model: Model reference for the agent
             cell: The initial position of the agent

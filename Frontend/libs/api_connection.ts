@@ -1,7 +1,7 @@
-/*
- * Functions to connect to an external API to get the coordinates of agents
- *
- */
+
+
+
+
 
 
 'use strict';
@@ -9,10 +9,10 @@
 import { Object3DProgram } from './object3d_multi_shader';
 import { Scene } from '../libs/scene_multi_shader.js';
 
-// Define the agent server URI
+
 const agent_server_uri = "http://localhost:8585/";
 
-// Initialize arrays to store agents and obstacles
+
 export const agents: Object3DProgram[] = [];
 export const obstacles: Object3DProgram[] = [];
 export const trafficLights: Object3DProgram[] = [];
@@ -21,7 +21,7 @@ export const simSettings = {unlimited: false, predator: true};
 
 const staticAgentColor = [0.72, 0.75, 0.78, 1] as const;
 
-// Define the data object to send to the server
+
 const initData = {
     NAgents: 20,
     width: 28,
@@ -29,23 +29,23 @@ const initData = {
 };
 
 
-/* FUNCTIONS FOR THE INTERACTION WITH THE MESA SERVER */
 
-/*
- * Initializes the agents model by sending a POST request to the agent server.
- */
+
+
+
+
 export async function initAgentsModel(nAgents: number = initData.NAgents) {
     try {
-        // Send a POST request to the agent server to initialize the model
+
         let response = await fetch(agent_server_uri + "init", {
             method: 'POST',
             headers: { 'Content-Type':'application/json' },
             body: JSON.stringify( {...initData, NAgents: nAgents})
         });
 
-        // Check if the response was successful
+
         if (response.ok) {
-            // Parse the response as JSON and log the message
+
             let result = await response.json();
             console.log(result.message);
             agents.splice(0);
@@ -56,7 +56,7 @@ export async function initAgentsModel(nAgents: number = initData.NAgents) {
         }
 
     } catch (error) {
-        // Log any errors that occur during the request
+
         console.log(error);
     }
 }
@@ -73,62 +73,75 @@ export async function sendSettings(){
     }
 }
 
-/*
- * Retrieves the current positions of all agents from the agent server.
- */
+
+
+
 export async function getAgents(
     scene: Scene,
     name: string,
+    updateDelayMs: number = 200,
 ) {
     try {
-        // Send a GET request to the agent server to retrieve the agent positions
+
         let response = await fetch(agent_server_uri + "getAgents");
 
-        // Check if the response was successful
+
         if (response.ok) {
-            // Parse the response as JSON
+
             let result = await response.json();
 
-            // Log the agent positions
-            //console.log("getAgents positions: ", result.positions)
 
-                // Create new agents and add them to the agents array
+
+
+
             for (const agent of result.positions) {
                 const modelName = agent.type === 'predator' ? 'shark' : 'fish';
                 const currentIndex = agents.findIndex((object3d) => object3d.id == agent.id);
                 const current_agent = currentIndex >= 0 ? agents[currentIndex] : undefined;
-                    
+
                 if (current_agent == undefined || current_agent.geometryName !== modelName){
                     const newAgent = scene.duplicateObject(name + agent.id, modelName, [1, 1, 1, 1]);
                     newAgent.id = agent.id;
                     newAgent.setPosition(agent.x, agent.y, agent.z);
-                    newAgent.motionFrom = newAgent.posArray;
                     newAgent.motionTo = newAgent.posArray;
-                    newAgent.motionElapsed = newAgent.motionDuration;
-                    newAgent.swimPhase = (Number(agent.id) || agents.length) * 1.71;
+                    newAgent.motionQueue = [];
+                    newAgent.motionSegmentElapsed = 0;
                     if (current_agent) {
                         newAgent.transforms.rr.y = current_agent.transforms.rr.y;
                         newAgent.targetYaw = current_agent.targetYaw;
                     }
-                        // Store the initial position
-                    newAgent['oldPosArray'] = newAgent.posArray;
                     if (currentIndex >= 0) agents[currentIndex] = newAgent;
                     else agents.push(newAgent);
                 } else {
-                    const previousPosition = current_agent.motionTo;
-                    const directionX = agent.x - previousPosition[0];
-                    const directionZ = agent.z - previousPosition[2];
-                    if (Math.hypot(directionX, directionZ) > 1e-4) {
-                        // The fish and shark models are authored facing +X.
-                        // These models face +X; M4.rotationY maps +X toward -Z
-                        // for positive yaw, so negate the world-space heading.
-                        current_agent.targetYaw = -Math.atan2(directionZ, directionX);
+                    const reportedPath = Array.isArray(agent.path)
+                        ? agent.path
+                        : [{x: agent.x, y: agent.y, z: agent.z}];
+                    const destinations = Array.isArray(agent.path) && agent.path.length > 0
+                        ? reportedPath.slice(1)
+                        : reportedPath;
+                    const segmentDuration = updateDelayMs / Math.max(destinations.length, 1);
+                    const lastSegment = current_agent.motionQueue[current_agent.motionQueue.length - 1];
+                    let from = lastSegment ? lastSegment.position : current_agent.motionTo;
+                    let fromYaw = lastSegment ? lastSegment.targetYaw : current_agent.transforms.rr.y;
+                    for (const point of destinations) {
+                        const directionX = point.x - from[0];
+                        const directionZ = point.z - from[2];
+                        const targetYaw = Math.hypot(directionX, directionZ) > 1e-4
+                            ? -Math.atan2(directionZ, directionX)
+                            : fromYaw;
+                        const position = new Float32Array([point.x, point.y, point.z]);
+                        current_agent.motionQueue.push({
+                            from,
+                            position,
+                            duration: Math.max(segmentDuration, 16),
+                            fromYaw,
+                            targetYaw,
+                        });
+                        from = position;
+                        fromYaw = targetYaw;
+                        current_agent.targetYaw = targetYaw;
                     }
-                    current_agent.motionFrom = current_agent.posArray;
                     current_agent.motionTo = new Float32Array([agent.x, agent.y, agent.z]);
-                    current_agent.motionElapsed = 0;
-                    current_agent.motionDuration = 1000;
-                    current_agent.oldPosArray = current_agent.motionFrom;
                     current_agent.color = [1, 1, 1, 1];
 
                 }
@@ -141,10 +154,10 @@ export async function getAgents(
             const coords = result.positions.map((a:any)=>a.x+","+a.z);
             console.log(coords.length - new Set(coords).size);
         }
-        
+
 
     } catch (error) {
-        // Log any errors that occur during the request
+
         console.log(error);
     }
 }
@@ -193,64 +206,65 @@ export async function getTrafficLights(scene: Scene, name: string): Promise<void
     }
 }
 
-/*
- * Retrieves the current positions of all obstacles from the agent server.
- */
+
+
+
 export async function getObstacles(
     scene: Scene,
     name: string,
 ) {
     try {
-        // Send a GET request to the agent server to retrieve the obstacle positions
+
         let response = await fetch(agent_server_uri + "getObstacles");
 
-        // Check if the response was successful
+
         if (response.ok) {
-            // Parse the response as JSON
+
             let result = await response.json();
 
-            // Create new obstacles and add them to the obstacles array
+
             for (const obstacle of result.positions) {
                 const newObstacle = scene.duplicateObject(name + obstacle.id, name, [...staticAgentColor]);
                 newObstacle.id = obstacle.id;
                 newObstacle.setPosition(obstacle.x, obstacle.y, obstacle.z);
                 obstacles.push(newObstacle);
             }
-            // Log the obstacles array
-            //console.log("Obstacles:", obstacles);
+
+
         }
 
     } catch (error) {
-        // Log any errors that occur during the request
+
         console.log(error);
     }
 }
 
-/*
- * Updates the agent positions by sending a request to the agent server.
- */
+
+
+
 export async function update(
     scene: Scene,
     name: string,
+    updateDelayMs: number = 200,
 ) {
     try {
-        // Send a request to the agent server to update the agent positions
+
         let response = await fetch(agent_server_uri + "update");
 
-        // Check if the response was successful
+
         if (response.ok) {
             const result = await response.json();
             stats.arrived = Number(result.arrived ?? 0);
             stats.eaten = Number(result.eaten ?? 0);
             stats.active =result.active;
-            // Retrieve the updated agent positions
-            await Promise.all([getAgents(scene, name), getTrafficLights(scene, name)]);
-            // Log a message indicating that the agents have been updated
-            //console.log("Updated agents");
+
+            await Promise.all([getAgents(scene, name, updateDelayMs), getTrafficLights(scene, name)]);
+
+
         }
 
     } catch (error) {
-        // Log any errors that occur during the request
+
         console.log(error);
     }
 }
